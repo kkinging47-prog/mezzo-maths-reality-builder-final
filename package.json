@@ -8,7 +8,7 @@
     "build": "vite build && node scripts/offline-build.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/logic.mjs && node tests/lab.mjs && node tests/curriculum.mjs && node tests/school.mjs && node tests/projects.mjs",
+    "test": "node tests/logic.mjs && node tests/lab.mjs && node tests/curriculum.mjs && node tests/school.mjs && node tests/projects.mjs && node tests/fieldwork.mjs",
     "build:site": "vite build && node scripts/offline-build.mjs && node scripts/worker-build.mjs"
   },
   "dependencies": {
