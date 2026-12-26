@@ -28,7 +28,7 @@ export default function StudentProgressTiny() {
             <span className="eyebrow">My progress</span>
             <h1>Your maths adventure is growing.</h1>
             <p>Track your missions, topic mastery, badges, weekly streak, and the practical projects you are building with mathematics.</p>
-            <div className="progress-actions"><Link to="/student/worlds">Continue missions</Link><Link to="/student/dashboard">Dashboard</Link></div>
+            <p><strong>Original demonstration statistics below. For your real laboratory results, open learning progress.</strong></p><div className="progress-actions"><Link to="/lab/progress">Laboratory progress</Link><Link to="/student/worlds">Continue missions</Link><Link to="/student/dashboard">Dashboard</Link></div>
           </div>
           <div className="progress-ring-card"><strong>76%</strong><span>Overall mastery</span><em>+8% this week</em></div>
         </section>
@@ -84,3 +84,4 @@ export default function StudentProgressTiny() {
     </PageShell>
   );
 }
+

@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/offline-build.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/logic.mjs && node tests/lab.mjs"
+    "test": "node tests/logic.mjs && node tests/lab.mjs && node tests/curriculum.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.0.0",

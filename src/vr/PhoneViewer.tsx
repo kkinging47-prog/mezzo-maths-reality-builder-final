@@ -7,9 +7,10 @@ import './phone-viewer.css';
 
 export type ViewerAction = { id:string; label:string; run:()=>void; disabled?:boolean };
 type Mode = 'normal'|'motion'|'stereo';
-type Settings = { eyeSpacing:number; fov:number; distortion:number; quality:number };
+type Settings = { eyeSpacing:number; fov:number; distortion:number; quality:number; dwell:number };
 type Input = { sample:OrientationSample|null; center:number; confirm:number };
-const defaultSettings:Settings = {eyeSpacing:.064,fov:68,distortion:0,quality:.75};
+const defaultSettings:Settings = {eyeSpacing:.064,fov:68,distortion:0,quality:.75,dwell:1.25};
+function loadSettings():Settings{try{const x=JSON.parse(localStorage.getItem('mezzo-vr-calibration-v2')||'{}');return {eyeSpacing:typeof x.eyeSpacing==='number'?clampEyeSpacing(x.eyeSpacing):defaultSettings.eyeSpacing,fov:[50,85].includes(x.fov)?x.fov:Math.max(50,Math.min(85,Number(x.fov)||68)),distortion:Math.max(-.15,Math.min(.25,Number(x.distortion)||0)),quality:[.5,.75,1].includes(x.quality)?x.quality:.75,dwell:[1,1.25,1.75,2].includes(x.dwell)?x.dwell:1.25}}catch{return defaultSettings}}
 export function Label({ text, size, color='#ffffff', bg='#193149' }: {text:string;size:[number,number];color?:string;bg?:string}) {
   const map=useMemo(()=>{
     const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=Math.max(128,Math.round(1024*size[1]/size[0]));
@@ -23,7 +24,7 @@ export function Label({ text, size, color='#ffffff', bg='#193149' }: {text:strin
   useEffect(()=>()=>map.dispose(),[map]);
   return <mesh><planeGeometry args={size}/><meshBasicMaterial map={map} toneMapped={false} /></mesh>
 }
-function Board({actions,title,detail,base,mode,input,offset=0}:{offset?:number;actions:ViewerAction[];title:string;detail:string;base:THREE.Quaternion;mode:Mode;input:MutableRefObject<Input>}) {
+function Board({actions,title,detail,base,mode,input,offset=0,dwell=1.25}:{dwell?:number;offset?:number;actions:ViewerAction[];title:string;detail:string;base:THREE.Quaternion;mode:Mode;input:MutableRefObject<Input>}) {
   const group=useRef<THREE.Group>(null);const marker=useRef<THREE.Mesh>(null);const {camera}=useThree();
   const current=useRef('');const held=useRef(0);const fired=useRef(false);const lastConfirm=useRef(0);
   const ray=useMemo(()=>new THREE.Raycaster(),[]);
@@ -33,7 +34,7 @@ function Board({actions,title,detail,base,mode,input,offset=0}:{offset?:number;a
   let visible=actions.slice(actualPage*pageSize,actualPage*pageSize+pageSize);
   if(pageCount>1)visible=[...visible,{id:'board-page',label:'More controls ('+(actualPage+1)+'/'+pageCount+')',run:()=>setPage((actualPage+1)%pageCount)}];
   const rows=Math.ceil(visible.length/2);
-  useEffect(()=>{current.current='';held.current=0;fired.current=false;setHover('')},[actions.map(a=>a.id+':'+a.disabled).join('|'),actualPage]);
+  useEffect(()=>{current.current='';held.current=0;fired.current=false;setHover('')},[actualPage]);
   useFrame((_,delta)=>{
     if(!group.current)return;
     // Fixed at the starting view: turn your head to aim at the board. The crosshair stays centred.
@@ -45,9 +46,9 @@ function Board({actions,title,detail,base,mode,input,offset=0}:{offset?:number;a
     const id=ray.intersectObject(group.current,true).map(i=>i.object.parent?.userData?.actionId).find(Boolean)??'';
     if(id!==current.current){current.current=id;held.current=0;fired.current=false;setHover(id)}
     const action=visible.find(a=>a.id===id&&!a.disabled);
-    if(action&&mode!=='normal'&&input.current.sample){held.current+=Math.min(delta,.1);if(!fired.current&&dwellReady(held.current)){fired.current=true;action.run()}}
+    if(action&&mode!=='normal'&&input.current.sample){held.current+=Math.min(delta,.1);if(!fired.current&&dwellReady(held.current*1.25/dwell)){fired.current=true;action.run()}}
     if(input.current.confirm!==lastConfirm.current){lastConfirm.current=input.current.confirm;if(action&&!fired.current){fired.current=true;action.run()}}
-    if(marker.current) {const mat=marker.current.material as THREE.MeshBasicMaterial;mat.color.set(action ? (fired.current?'#34d399':'#facc15'):'#ffffff');marker.current.scale.setScalar(action?1+Math.min(held.current,1.25)*.4:1)}
+    if(marker.current) {const mat=marker.current.material as THREE.MeshBasicMaterial;mat.color.set(action ? (fired.current?'#34d399':'#facc15'):'#ffffff');marker.current.scale.setScalar(action?1+Math.min(held.current/dwell,1)*.5:1)}
   });
   return <>
     <group ref={group}>
@@ -57,7 +58,7 @@ function Board({actions,title,detail,base,mode,input,offset=0}:{offset?:number;a
         <Label text={a.label} size={[1.31,.27]} bg={a.disabled?'#49525c':hover===a.id?'#126b55':'#205680'} color={a.disabled?'#b9c0c9':'#fff'}/>
         <mesh visible={false} userData={{ignore:true}}><planeGeometry args={[1.31,.27]}/><meshBasicMaterial /></mesh>
       </group>)}
-      <group position={[0,.06-rows*.31,0]}><Label text={mode==='normal'?'Click a control • drag to explore':'Look at a control for 1.25s • centre to find the board'} size={[2.65,.24]} bg="#0a2745"/></group>
+      <group position={[0,.06-rows*.31,0]}><Label text={mode==='normal'?'Click a control • drag to explore':'Look at a control for '+dwell+'s • recenter if needed'} size={[2.65,.24]} bg="#0a2745"/></group>
     </group>
     {mode!=='normal'&&<mesh ref={marker} renderOrder={999}><ringGeometry args={[.009,.014,24]}/><meshBasicMaterial color="white" depthTest={false} depthWrite={false}/></mesh>}
   </>;
@@ -104,9 +105,10 @@ class CanvasGuard extends Component<{children:ReactNode;resetKey:string},{failed
   render(){return this.state.failed?<div role="alert" className="phone-vr-error">3D graphics unavailable. Return to the normal learning questions or try again on a WebGL-capable phone.</div>:this.props.children}
 }
 export function PhoneViewer({title,detail,actions,children,position=[0,3,8],target=[0,1,0],boardOffset=0}:{boardOffset?:number;title:string;detail:string;actions?:ViewerAction[];children:ReactNode;position?:[number,number,number];target?:[number,number,number]}) {
-  const [mode,setMode]=useState<Mode>('normal');const [settings,setSettings]=useState(defaultSettings);
+  const [mode,setMode]=useState<Mode>('normal');const [settings,setSettings]=useState(loadSettings);
   const [sensor,setSensor]=useState('Not checked');const [controller,setController]=useState('No gamepad detected');const [wide,setWide]=useState(window.innerWidth>window.innerHeight);
   const [prepared,setPrepared]=useState(false);
+  useEffect(()=>{try{localStorage.setItem('mezzo-vr-calibration-v2',JSON.stringify(settings))}catch{}},[settings]);
   const input=useRef<Input>({sample:null,center:0,confirm:0});const frame=useRef<HTMLDivElement>(null);const base=useMemo(()=>new THREE.Quaternion(),[]);
   const modeRef=useRef(mode);modeRef.current=mode;
   const exit=()=>{setMode('normal');if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});};
@@ -126,15 +128,16 @@ export function PhoneViewer({title,detail,actions,children,position=[0,3,8],targ
     try {const ctor=window.DeviceOrientationEvent as typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};if(!ctor){setSensor('Device orientation unavailable');return false}if(ctor.requestPermission&&await ctor.requestPermission()!=='granted'){setSensor('Motion permission denied');return false}setPrepared(true);return true}catch{setSensor('Motion permission unavailable');return false}
   }
   async function start(next:Mode){if(next==='normal'){exit();return}if(!prepared&&!await checkMotion())return;
+    if(!input.current.sample){setSensor('No motion data yet. Move the phone, wait for Motion data detected, then try again.');return}
     if(next==='stereo'&&!wide){setSensor('Rotate the phone to landscape first');return}
     input.current.center++;setMode(next);if(next==='stereo'){try{await frame.current?.requestFullscreen?.()}catch{/* fixed-position fallback */}}
   }
   const boardActions=[...(actions??[]),{id:'recenter',label:'Recenter view',run:()=>{input.current.center++}},{id:'exit-vr',label:'Back to questions',run:exit}];
   return <section className="phone-vr">
     <div className="phone-vr-heading"><div><span>MEZZO VR · STAGING</span><h3>{title}</h3><p>{detail}</p></div><div className="phone-vr-modes" aria-label="Display mode"><button type="button" aria-pressed={mode==='normal'} onClick={()=>void start('normal')}>3D touch</button><button type="button" aria-pressed={mode==='motion'} onClick={()=>void start('motion')}>360°</button><button type="button" aria-pressed={mode==='stereo'} onClick={()=>void start('stereo')}>Phone VR</button></div></div>
-    <details className="phone-vr-setup"><summary>Headset compatibility &amp; calibration</summary><p>Use a seated, supervised session. Start with a phone in landscape and check motion before inserting the phone. If no motion data appears, use 3D touch. This generic viewer is not yet calibrated for the RCT-V10Pro. Confirm that the 3D scene actually renders before entering VR.</p><button type="button" onClick={()=>void checkMotion()}>Check motion sensors</button><p role="status">{sensor} · {controller}</p><div className="phone-vr-settings"><label>Eye separation {Math.round(settings.eyeSpacing*1000)} mm<input type="range" min="45" max="75" step="1" value={settings.eyeSpacing*1000} onChange={e=>setSettings(s=>({...s,eyeSpacing:Number(e.target.value)/1000}))}/></label><label>Field of view {settings.fov}°<input type="range" min="50" max="85" value={settings.fov} onChange={e=>setSettings(s=>({...s,fov:Number(e.target.value)}))}/></label><label>Lens warp (experimental) {settings.distortion.toFixed(2)}<input type="range" min="-.15" max=".25" step=".01" value={settings.distortion} onChange={e=>setSettings(s=>({...s,distortion:Number(e.target.value)}))}/></label><label>Graphics quality<select value={settings.quality} onChange={e=>setSettings(s=>({...s,quality:Number(e.target.value)}))}><option value=".5">Low</option><option value=".75">Balanced</option><option value="1">High</option></select></label></div><p>Gamepad: A / enter confirms, X / R recentres, B / Escape exits. Dwell selection works without a controller.</p></details>
+    <details className="phone-vr-setup"><summary>Headset compatibility &amp; calibration</summary><p>Use a seated, supervised session. Start with a phone in landscape and check motion before inserting the phone. If no motion data appears, use 3D touch. This generic viewer is not yet calibrated for the RCT-V10Pro. Confirm that the 3D scene actually renders before entering VR.</p><button type="button" onClick={()=>void checkMotion()}>Check motion sensors</button><p role="status">{sensor} · {controller}</p><div className="phone-vr-settings"><label>Eye separation {Math.round(settings.eyeSpacing*1000)} mm<input type="range" min="45" max="75" step="1" value={settings.eyeSpacing*1000} onChange={e=>setSettings(s=>({...s,eyeSpacing:Number(e.target.value)/1000}))}/></label><label>Field of view {settings.fov}°<input type="range" min="50" max="85" value={settings.fov} onChange={e=>setSettings(s=>({...s,fov:Number(e.target.value)}))}/></label><label>Lens warp (experimental) {settings.distortion.toFixed(2)}<input type="range" min="-.15" max=".25" step=".01" value={settings.distortion} onChange={e=>setSettings(s=>({...s,distortion:Number(e.target.value)}))}/></label><label>Graphics quality<select value={settings.quality} onChange={e=>setSettings(s=>({...s,quality:Number(e.target.value)}))}><option value=".5">Low</option><option value=".75">Balanced</option><option value="1">High</option></select></label><label>Gaze dwell time<select value={settings.dwell} onChange={e=>setSettings(s=>({...s,dwell:Number(e.target.value)}))}>{[1,1.25,1.75,2].map(t=><option key={t} value={t}>{t} s</option>)}</select></label></div><button type="button" onClick={()=>setSettings(defaultSettings)}>Reset calibration</button><p>Calibration is saved on this browser. Gamepad: A / enter confirms, X / R recentres, B / Escape exits. Dwell selection works without a controller.</p></details>
     <div ref={frame} className={'phone-vr-frame '+(mode==='stereo'?'phone-vr-stereo':'')} data-viewer-mode={mode}>
-      <CanvasGuard resetKey={mode}><Canvas dpr={settings.quality} camera={{position,fov:settings.fov,near:.05,far:100}} gl={{antialias:false,powerPreference:'low-power'}}><color attach="background" args={['#b8dfee']}/><ambientLight intensity={1.2}/><directionalLight position={[4,8,5]} intensity={1.5}/>{children}<CameraRig mode={mode} settings={settings} input={input} base={base} target={target}/>{mode==='normal'&&<OrbitControls target={target} enablePan={false} minDistance={3} maxDistance={18}/>}{mode!=='normal'&&<Board title={title} detail={detail} actions={boardActions} base={base} mode={mode} input={input} offset={boardOffset}/>}<EyeRenderer mode={mode} settings={settings}/></Canvas></CanvasGuard>
+      <CanvasGuard resetKey={mode}><Canvas dpr={settings.quality} camera={{position,fov:settings.fov,near:.05,far:100}} gl={{antialias:false,powerPreference:'low-power'}}><color attach="background" args={['#b8dfee']}/><ambientLight intensity={1.2}/><directionalLight position={[4,8,5]} intensity={1.5}/>{children}<CameraRig mode={mode} settings={settings} input={input} base={base} target={target}/>{mode==='normal'&&<OrbitControls target={target} enablePan={false} minDistance={3} maxDistance={18}/>}{mode!=='normal'&&<Board title={title} detail={detail} actions={boardActions} base={base} mode={mode} input={input} offset={boardOffset} dwell={settings.dwell}/>}<EyeRenderer mode={mode} settings={settings}/></Canvas></CanvasGuard>
       {mode==='stereo'&&!wide&&<div className="phone-rotate"><strong>Rotate to landscape</strong><button onClick={exit}>Exit viewer</button></div>}
       {mode!=='normal'&&<div className="phone-vr-exit"><span className="phone-motion-status">{sensor}</span><button type="button" onClick={()=>{input.current.center++}}>Recenter</button><button type="button" onClick={exit}>Exit VR</button></div>}
     </div>

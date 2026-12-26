@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import StatCard from '../components/StatCard';
 
@@ -8,7 +9,7 @@ export default function TeacherDashboard() {
         <div>
           <span className="eyebrow">Teacher dashboard</span>
           <h1>Assign missions and track practical maths progress.</h1>
-          <p>See which learners are struggling with measurement, money, geometry and reasoning.</p>
+          <p>Review actual laboratory results using the local learner dashboard.</p><Link className="btn btn-primary" to="/lab/progress">Open laboratory teacher review</Link><p><strong>Below: original demonstration data, not actual records.</strong></p>
         </div>
       </section>
       <section className="section stats-grid">
@@ -24,3 +25,4 @@ export default function TeacherDashboard() {
     </PageShell>
   );
 }
+

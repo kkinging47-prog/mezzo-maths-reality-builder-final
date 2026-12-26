@@ -1,11 +1,11 @@
-export type LabId = 'geometry'|'fractions'|'vectors'|'transformations'|'mensuration'|'trigonometry'|'algebra'|'probability'|'functions'|'modelling';
+export type LabId = 'geometry'|'fractions'|'vectors'|'transformations'|'mensuration'|'trigonometry'|'algebra'|'probability'|'functions'|'modelling'|'counting'|'area'|'data'|'sequence'|'finance'|'angle'|'circle'|'measurement'|'groups';
 export type Values = number[];
-type Control = {label:string;min:number;max:number;initial:number;options?:string[]};
+export type Control = {label:string;min:number;max:number;initial:number;options?:string[]};
 export type Result = {label:string;value:string}[];
 export type Lab = {id:LabId;title:string;level:string;summary:string;guide:string;controls:Control[];results:(v:Values)=>Result;question:(v:Values)=>{prompt:string;answer:number;unit?:string;explain:string};mission?:string};
 export const fmt=(v:number)=>Number(v.toFixed(2)).toString();
-const c=(label:string,min:number,max:number,initial:number,options?:string[]):Control=>({label,min,max,initial,options});
-const result=(...pairs:[string,number|string][]):Result=>pairs.map(([label,v])=>({label,value:typeof v==='number'?fmt(v):v}));
+export const c=(label:string,min:number,max:number,initial:number,options?:string[]):Control=>({label,min,max,initial,options});
+export const result=(...pairs:[string,number|string][]):Result=>pairs.map(([label,v])=>({label,value:typeof v==='number'?fmt(v):v}));
 export const shapeNames=['Cube','Cuboid','Cylinder','Cone','Sphere'];
 export const shapeStats=[[6,12,8],[6,12,8],[2,2,0],[1,1,1],[0,0,0]];
 export const labs:Lab[]=[
@@ -25,4 +25,4 @@ export function fn(k:number,a:number,b:number,x:number){return a*(k?x*x:x)+b}
 export function rolls(n:number,seed:number){let s=seed>>>0;const out=[0,0,0,0,0,0];for(let i=0;i<n;i++){s=(Math.imul(s,1664525)+1013904223)>>>0;out[Math.floor(s/4294967296*6)]++}return out}
 export const initial=(lab:Lab)=>lab.controls.map(c=>c.initial);
 export function normalize(lab:Lab,v:Values):Values {const out=lab.controls.map((c,i)=>Math.max(c.min,Math.min(c.max,Number.isFinite(v[i])?Math.round(v[i]):c.initial)));if(lab.id==='fractions')out[1]=Math.min(out[0],out[1]);return out}
-export function options(answer:number):number[]{const list=[answer,answer+1,answer-1,answer+3];const shift=Math.abs(answer)%4;return [...list.slice(shift),...list.slice(0,shift)]}
+export function options(answer:number):number[]{const list=[answer,answer+1,answer-1,answer+3].map(x=>Number(x.toFixed(4)));const shift=Math.floor(Math.abs(answer)*10)%4;return [...list.slice(shift),...list.slice(0,shift)]}

@@ -15,6 +15,13 @@ export function Diagram({id,v}:{id:LabId;v:Values}){
  {lines.map((l,i)=><polyline key={i} points={l.points.map(p=>x(p[0])+','+y(p[1])).join(' ')} stroke={l.color} strokeWidth="3" fill="none" strokeLinejoin="round"/>)}
  {blocks.map((b,i)=><rect key={i} x={x(b.x-b.w/2)} y={y(b.y+b.h/2)} width={b.w*140/extent} height={b.h*140/extent} rx="2" fill={b.color}/>)}
  {id==='probability'&&rolls(a,c).map((n,i)=><g key={i}><text x={x(i*2-5)} y={y(-3)+17} textAnchor="middle" fontSize="15" fill="#294764">{i+1}</text><text x={x(i*2-5)} y={y(-3+n*6/Math.max(1,...rolls(a,c)))-8} textAnchor="middle" fill="#294764" fontSize="14">{n}</text></g>)}
+ {id==='measurement'&&Array.from({length:16},(_,i)=><text key={i} x={x(i-7.5)} y={y(-1.3)} textAnchor="middle" fontSize="10" fill="#173551">{i}</text>)}
+ {id==='data'&&v.map((n,i)=><g key={i}><text x={x(i*3-3)} y={y(-3)+15} textAnchor="middle" fontSize="12" fill="#234362">{['Mangoes','Oranges','Bananas'][i]}</text><text x={x(i*3-3)} y={y(-3+n*6/Math.max(...v))-6} textAnchor="middle" fontSize="14" fill="#234362">{n}</text></g>)}
+ {id==='sequence'&&Array.from({length:5},(_,i)=><text key={i} x={x(i*2.5-5)} y={y(-3+(a+i*b)*6/(a+4*b))-6} textAnchor="middle" fontSize="14" fill="#234362">{a+i*b}</text>)}
+ {id==='finance'&&v.map((n,i)=><text key={i} x={x(i*5-2.5)} y={y(-3+n*6/Math.max(...v))-5} textAnchor="middle" fontSize="16" fill="#234362">{n}</text>)}
+ {id==='angle'&&<text x="180" y="200" textAnchor="middle" fontSize="18" fill="#234362">{a}°</text>}
+ {id==='circle'&&<text x="180" y="285" textAnchor="middle" fontSize="16" fill="#234362">Radius {a} cm</text>}
+ {id==='area'&&<text x="180" y="285" textAnchor="middle" fontSize="16" fill="#234362">{a} × {b} square-unit grid</text>}
  {id==='algebra'&&<><text x="93" y="255" textAnchor="middle" fill="#234362" fontSize="14">{a}x + {b}</text><text x="265" y="255" textAnchor="middle" fill="#234362" fontSize="14">{c}</text></>}
  {id==='modelling'&&<text x="180" y="235" textAnchor="middle" fill="#234362" fontSize="15">Journey: {a*b} km of 60 km</text>}
  </svg>

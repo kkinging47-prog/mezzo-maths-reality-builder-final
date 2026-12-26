@@ -17,6 +17,8 @@ import AdminDashboard from './pages/AdminDashboard';
 import DemoPage from './pages/DemoPage';
 import VRPreviewPage from './pages/VRPreviewPage';
 import LabPage from './pages/LabPage';
+import LabProgressPage from './pages/LabProgressPage';
+import InstrumentsPage from './pages/InstrumentsPage';
 import NotFoundPage from './pages/NotFoundPage';
 import StudentSidebar from './components/StudentSidebar';
 
@@ -53,6 +55,8 @@ export default function App() {
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/demo" element={<DemoPage />} />
           <Route path="/lab" element={<LabPage />} />
+          <Route path="/lab/progress" element={<LabProgressPage />} />
+          <Route path="/lab/instruments" element={<InstrumentsPage />} />
           <Route path="/vr-preview" element={<VRPreviewPage />} />
           <Route path="/worlds" element={<Navigate to="/student/worlds" replace />} />
           <Route path="*" element={<NotFoundPage />} />
