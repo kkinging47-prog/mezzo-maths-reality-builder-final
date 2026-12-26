@@ -16,6 +16,8 @@ import SponsorDashboard from './pages/SponsorDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import DemoPage from './pages/DemoPage';
 import VRPreviewPage from './pages/VRPreviewPage';
+import SchoolAccountsPage from './pages/SchoolAccountsPage';
+import CurriculumPage from './pages/CurriculumPage';
 import LabPage from './pages/LabPage';
 import LabProgressPage from './pages/LabProgressPage';
 import InstrumentsPage from './pages/InstrumentsPage';
@@ -38,9 +40,9 @@ export default function App() {
       <div className={isStudentRoute ? 'student-app-content' : undefined}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<LoginPage mode="signup" />} />
-          <Route path="/role-selection" element={<RoleSelectionPage />} />
+          <Route path="/login" element={<Navigate to="/school" replace />} />
+          <Route path="/signup" element={<Navigate to="/school" replace />} />
+          <Route path="/role-selection" element={<Navigate to="/school" replace />} />
           <Route path="/student/dashboard" element={<StudentDashboard />} />
           <Route path="/student/worlds" element={<StudentWorldsPage />} />
           <Route path="/student/missions" element={<StudentMissionsPage />} />
@@ -49,11 +51,13 @@ export default function App() {
           <Route path="/student/leaderboard" element={<StudentLeaderboard />} />
           <Route path="/student/certificates" element={<StudentCertificates />} />
           <Route path="/student/project/:projectId" element={<ProjectPage />} />
-          <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
-          <Route path="/school-admin/dashboard" element={<SchoolAdminDashboard />} />
-          <Route path="/sponsor/dashboard" element={<SponsorDashboard />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          <Route path="/teacher/dashboard" element={<Navigate to="/school" replace />} />
+          <Route path="/school-admin/dashboard" element={<Navigate to="/school" replace />} />
+          <Route path="/sponsor/dashboard" element={<Navigate to="/school" replace />} />
+          <Route path="/admin/dashboard" element={<Navigate to="/school" replace />} />
           <Route path="/demo" element={<DemoPage />} />
+          <Route path="/school" element={<SchoolAccountsPage />} />
+          <Route path="/curriculum" element={<CurriculumPage />} />
           <Route path="/lab" element={<LabPage />} />
           <Route path="/lab/progress" element={<LabProgressPage />} />
           <Route path="/lab/instruments" element={<InstrumentsPage />} />

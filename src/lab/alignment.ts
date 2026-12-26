@@ -1,0 +1,15 @@
+import {grades,lessons,type Grade} from './curriculum';
+const lower=['Number representation','Number operations','Fractions','Patterns','Lines and shapes','Position and movement','Measurement','Data interpretation'];
+const upper=['Number representation','Number operations','Fractions','Patterns','Functions and unknowns','Expressions','Equations and inequalities','Lines and shapes','Measurement','Geometric reasoning','Data interpretation','Chance'];
+const junior=['Number systems','Number operations','Fractions, decimals and percentages','Ratios and proportion','Patterns and relations','Expressions','Variables and equations','Shapes and space','Measurement','Position and transformation','Data interpretation','Chance'];
+const senior=['Real numbers','Proportional reasoning','Expressions and equations','Patterns and relationships','Spatial reasoning','Measurement','Statistical reasoning','Chance'];
+const ids:Record<number,string[]>={1:['count','join','equal-parts','patterns','shapes','','length','data'],2:['place-value','addition','halves','pattern','solid-shapes','','ruler','fruit-chart'],3:['place-value','arrays','fraction','patterns','solid-shapes','','length','chart'],4:['place-value','groups','equiv','pattern','unknown','expression','unknown','shape-properties','perimeter','angles','data','chance'],5:['place-value','groups','percent','pattern','unknown','expression','unknown','shape-properties','area','angles','range','chance'],6:['place-value','groups','fraction-percent','pattern','linear','expression','linear','shape-properties','capacity','angle','mean','chance'],7:['place-value','number-operations','percent','ratio','pattern','expression','equations','solids','circle','translation','median','chance'],8:['place-value','number-operations','percent','rates','pattern','expression','equation','pythagoras','volume','reflection','statistics','chance'],9:['place-value','number-operations','percent','rates','pattern','expression','equation','trig','surface','scale','median','chance'],10:['real-numbers','finance','equations','sequence','vectors','mensuration','statistics','chance'],11:['real-numbers','proportional','equations','series','vectors','circle','statistics','probability'],12:['','modelling','','quadratic','trig','composite','statistics','chance']};
+export const sources=[
+ {label:'Basic 1–3 (2019)',url:'https://nacca.gov.gh/wp-content/uploads/2019/04/MATHS-LOWER-PRIMARY-B1-B3.pdf'},
+ {label:'Basic 4–6 (2019)',url:'https://nacca.gov.gh/wp-content/uploads/2019/04/MATHS-UPPER-PRIMARY-B4-B6.pdf'},
+ {label:'Basic 7–9 CCP',url:'https://nacca.gov.gh/wp-content/uploads/2022/10/MATHEMATICS-CCP-B7-B9.pdf'},
+ {label:'SHS mathematics',url:'https://www.nacca.gov.gh/wp-content/uploads/2025/04/Mathematics-Curriculum.pdf'}];
+export const alignment=grades.flatMap(g=>(g<=3?lower:g<=6?upper:g<=9?junior:senior).flatMap((topic,i)=>{
+ if(g===12&&(i===0||i===2))return [];
+ const lesson=lessons.find(l=>l.lessonId==='g'+g+'-'+ids[g][i]);return [{grade:g as Grade,topic,lessonId:lesson?.lessonId??null,status:lesson?'Partial activity':'Activity needed'}]
+}));

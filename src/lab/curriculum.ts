@@ -84,5 +84,53 @@ make(12,'statistics','Data','Data spread and mean',data,'Use deviations from the
 make(12,'trig','Geometry & measurement','Calculate navigation bearings',vectors,'Interpret vector direction measured clockwise from north.',{question:([a,b,c,d])=>{const x=a+c,y=b+d;return x===0&&y===0?q('What is the magnitude of the zero resultant?',0,'A zero vector has no bearing.'):q('Bearing (nearest whole degree, 0–359)?',Math.round((Math.atan2(x,y)*180/Math.PI+360)%360)%360,'Measure clockwise from north using the resultant components.','°')}}),
 make(12,'composite','Geometry & measurement','Optimise a tank design',mens,'Compare surface area and volume for changing dimensions.',{question:([r,h])=>q('Find the volume/surface-area ratio in cm, to two decimal places.',Number((r*h/(2*(r+h))).toFixed(2)),'πr²h ÷ [2πr(r+h)].','cm')})
 ];
+
+const expression={...alg,question:([a,b,c]:Values)=>q('Evaluate '+a+' × 2 + '+b+'.',a*2+b,'Multiply first, then add.'),guide:'Change the coefficient and constant. Substitute 2 for the unknown.'};
+const rate={...finance,question:([a,b]:Values)=>q('Find the cost of twice as many items.',2*a*b,'Double the quantity, then multiply by the unit price.','GH¢')};
+const percentage={...frac,controls:[c('Equal parts',4,20,10),c('Shaded parts',0,20,5)],question:([d,n]:Values)=>q('What percentage is shaded (nearest whole percent)?',Math.round(100*n/d),'Shaded parts ÷ total × 100.','%')};
+const classData={...data,question:([a,b,c]:Values)=>q('Find the median count.',[a,b,c].sort((x,y)=>x-y)[1],'Order the three counts and select the middle one.')};
+const place={...arithmetic(9,'count'),summary:'Use two sets of counters to represent tens and ones.',guide:'Each blue counter represents a ten and each orange counter a one.',controls:[c('Tens',0,9,3),c('Ones',0,9,5)],results:([a,b]:Values)=>result(['Tens',a],['Ones',b],['Number',10*a+b]),question:([a,b]:Values)=>q('What number is represented?',10*a+b,10*a+' + '+b+' = '+(10*a+b))};
+const placeBig=(mult:number)=>({...place,summary:'Each coloured counter represents a labelled place value.',guide:'Compare the place values and add their contributions.',controls:[c('Groups of '+10*mult,0,9,3),c('Groups of '+mult,0,9,5)],results:([a,b]:Values)=>result(['Number',(10*a+b)*mult]),question:([a,b]:Values)=>q('What value do the two groups represent?',(10*a+b)*mult,a+' × '+10*mult+' + '+b+' × '+mult)});
+const rotate={...trans,controls:[c('Transformation',2,2,2,trans.controls[0].options),c('Amount',1,1,1)]};
+for(const g of [1,2,3] as Grade[]){
+ lessons.push(make(g,'place-value','Number','Build numbers with tens and ones',place,'Combine groups of ten and individual units.'));
+ if(g===1)lessons.push(make(g,'equal-parts','Number','Share a shape equally',fraction(4),'Recognise equal parts.'));
+ if(g!==2)lessons.push(make(g,'patterns','Algebra','Continue a step pattern',seq,'Predict the next values.',{controls:[c('First term',1,4,2),c('Step',1,g===1?2:5,2)]}));
+ if(g!==1)lessons.push(make(g,'solid-shapes','Geometry & measurement','Count faces of solids',geometry,'Recognise faces of familiar objects.'));
+ if(g===2)lessons.push(make(g,'fruit-chart','Data','Compare fruit groups',data,'Read and compare counts.'));
+ if(g===3)lessons.push(make(g,'length','Geometry & measurement','Measure a classroom object',measure,'Use a ruler accurately.'));
+}
+for(const g of [4,5,6] as Grade[]){
+ lessons.push(make(g,'place-value','Number','Represent large place values',placeBig(10**(g-2)),'Combine tens-based place values.'));
+ lessons.push(make(g,'groups','Number','Multiply equal groups',arithmetic(g+2,'multiply'),'Model multiplication using groups.'));
+ if(g===6)lessons.push(make(g,'fraction-percent','Number','Convert a fraction to a percent',percentage,'Relate fractions and percentages.'));
+ if(g!==4)lessons.push(make(g,'pattern','Algebra','Find terms in a growing pattern',seq,'Extend an arithmetic pattern.'));
+ lessons.push(make(g,'expression','Algebra','Substitute into an expression',expression,'Evaluate a simple expression.'));
+ if(g!==6)lessons.push(make(g,'unknown','Algebra','Find an unknown quantity',alg,'Solve an equation using a balance.'));
+ lessons.push(make(g,'shape-properties','Geometry & measurement','Compare solid properties',geometry,'Inspect shapes and their properties.'));
+ if(g===6)lessons.push(make(g,'angle','Geometry & measurement','Calculate supplementary angles',angle,'Use a straight angle of 180 degrees.'));
+ if(g===4)lessons.push(make(g,'data','Data','Read a fruit chart',data,'Interpret and compare the values.'));
+ if(g!==6)lessons.push(make(g,'chance','Data','Explore fair dice',prob,'Compare observed and expected chance.'));
+}
+for(const g of [7,8,9] as Grade[]){
+ lessons.push(make(g,'place-value','Number','Read large place values',placeBig(10**(g-3)),'Represent values using powers of ten.'));
+ lessons.push(make(g,'number-operations','Number','Multiplication and division groups',arithmetic(12,'divide'),'Use the inverse relationship between multiplication and division.'));
+ lessons.push(make(g,'percent','Number','Fractions and percentages',percentage,'Convert fractions to percentages.'));
+ if(g!==7)lessons.push(make(g,'rates','Number','Compare unit rates',rate,'Use proportional reasoning for purchases.'));
+ lessons.push(make(g,'pattern','Algebra','Investigate arithmetic patterns',seq,'Identify constant differences.'));
+ lessons.push(make(g,'expression','Algebra','Evaluate an expression',expression,'Substitute a numerical value.'));
+ if(g!==7)lessons.push(make(g,'equation','Algebra','Solve a linear equation',alg,'Isolate an unknown.'));
+ if(g===7)lessons.push(make(g,'solids','Geometry & measurement','Inspect solid shapes',geometry,'Recognise geometric properties.'));
+ if(g!==8)lessons.push(make(g,'median','Data','Find the median of three counts',classData,'Order observations to find the median.'));
+ if(g!==7)lessons.push(make(g,'chance','Data','Expected and experimental chance',prob,'Compare theoretical and experimental frequencies.'));
+}
+for(const g of [10,11,12] as Grade[]){
+ if(g!==12)lessons.push(make(g,'real-numbers','Number','Fractions, decimals and percentages',percentage,'Connect rational number representations.'));
+ if(g!==12)lessons.push(make(g,'equations','Algebra','Solve a linear equation',alg,'Model and solve a linear equation.'));
+ if(g===11)lessons.push(make(g,'proportional','Number','Compare unit rates',rate,'Apply direct proportion to costs.'));
+ if(g!==11)lessons.push(make(g,'chance','Data','Expected frequency of dice',prob,'Use the model of a fair die.'));
+ if(g!==12)lessons.push(make(g,'statistics','Data','Calculate the median',classData,'Interpret the middle value of ordered data.'));
+}
+
 export function assessmentValues(lab:Lab,round:number,seed=1):Values {let s=(seed+round*2654435761)>>>0;return normalize(lab,lab.controls.map(x=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return x.min+Math.floor(s/4294967296*(x.max-x.min+1))}))}
 export const catalog:Lab[]=[...labs, ...[arithmetic(10,'count'),rectangle,measure,data,seq,finance,angle,circle]];
