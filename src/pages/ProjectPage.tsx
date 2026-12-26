@@ -1,12 +1,15 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import MissionEngine from '../components/MissionEngine';
 import FootbridgeProjectEngineV2 from '../components/FootbridgeProjectEngineV2';
+import ProblemProject from '../projects/ProblemProject';
 import { findProject } from '../data/projects';
 
 export default function ProjectPage() {
   const { projectId } = useParams();
   const project = findProject(projectId);
+  const [params]=useSearchParams();
+  if(projectId && ['footbridge-stream','smart-car-parking-system'].includes(projectId)&&params.get('classic')!=='1')return <ProblemProject key={projectId} mission={projectId==='footbridge-stream'?'bridge':'parking'}/>;
 
   if (!project) {
     return (
