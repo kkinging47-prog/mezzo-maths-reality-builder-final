@@ -12,7 +12,7 @@ export default function PageShell({ children }: PropsWithChildren) {
       <main>{children}</main>
       <footer className="footer">
         <div>
-          <strong>Mezzo Maths Reality Builder</strong>
+          <strong>Mezzo Maths Reality Studio</strong>
           <p>{isLanding ? 'Where Mathematics Becomes Reality' : 'Students do not just learn mathematics. They use mathematics to build the world.'}</p>
         </div>
         {isLanding ? (
@@ -30,5 +30,6 @@ export default function PageShell({ children }: PropsWithChildren) {
 }
 
 function LinkShim({ label }: { label: string }) {
-  return <a href={`#${label.toLowerCase()}`}>{label}</a>;
+  return <a href={`#${label.toLowerCase()}`} onClick={e=>{e.preventDefault();document.getElementById(label.toLowerCase()==="contact"?"demo":label.toLowerCase())?.scrollIntoView({behavior:"smooth"})}}>{label}</a>;
 }
+

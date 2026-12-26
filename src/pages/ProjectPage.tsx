@@ -24,6 +24,7 @@ export default function ProjectPage() {
     return (
       <PageShell>
         <section className="section no-top">
+          <Link className="btn btn-ghost" to="/lab?topic=trigonometry">Practise bridge mathematics in the lab</Link>
           <FootbridgeProjectEngineV2 />
         </section>
       </PageShell>
@@ -43,8 +44,10 @@ export default function ProjectPage() {
         </div>
       </section>
       <section className="section no-top">
+        {project.id==='smart-car-parking-system'&&<Link className="btn btn-ghost" to="/lab?topic=transformations">Practise parking mathematics in the lab</Link>}
         <MissionEngine project={project} />
       </section>
     </PageShell>
   );
 }
+

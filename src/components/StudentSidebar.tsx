@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 
 const navItems = [
+  { to: '/lab', label: 'Maths Laboratory', icon: '🧪' },
   { to: '/', label: 'Homepage', icon: '🏡', end: true },
   { to: '/student/dashboard', label: 'Dashboard', icon: '🏠' },
   { to: '/student/worlds', label: 'Maths Worlds', icon: '🌍' },
@@ -60,3 +61,4 @@ export default function StudentSidebar() {
     </>
   );
 }
+

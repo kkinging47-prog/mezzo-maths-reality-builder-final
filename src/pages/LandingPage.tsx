@@ -49,14 +49,15 @@ export default function LandingPage() {
     <PageShell>
       <div className="figma-home">
         <section className="figma-hero" id="about">
-          <h1>Mezzo Maths Reality Builder</h1>
-          <h2>Learn Mathematics by Building Real-World Creations</h2>
+          <h1>Mezzo Maths Reality Studio</h1>
+          <h2>Explore, experiment and build with mathematics</h2>
           <p>
             Equations become bridges. Area becomes playgrounds. Speed becomes ferries. Measurement becomes safer roads.
             Students solve practical challenges and watch their answers build amazing real-life structures step by step.
           </p>
           <div className="figma-actions">
-            <Link className="figma-btn figma-btn-primary" to="/student/worlds">Enter Maths World</Link>
+            <Link className="figma-btn figma-btn-primary" to="/lab">Virtual Mathematics Laboratory</Link>
+            <Link className="figma-btn figma-btn-outline" to="/student/worlds">Reality Builder</Link>
             <Link className="figma-btn figma-btn-outline" to="/student/equation-builder">Try Equation Builder</Link>
           </div>
         </section>
@@ -108,8 +109,7 @@ export default function LandingPage() {
             <span className="figma-vr-icon" aria-hidden="true">⌘</span>
             <h2>Experience Mathematics in VR</h2>
             <p>
-              Mezzo Maths Reality Builder is designed to help students enter practical maths worlds using web mode today
-              and VR headsets in the future.
+              Mezzo Maths Reality Builder is designed to help students enter practical maths worlds using web mode, 3D touch and the smartphone VR pilot.
             </p>
             <div className="figma-vr-cards">
               <article><span>▱</span><strong>Web Mode Today</strong><p>Students can build from any modern browser.</p></article>

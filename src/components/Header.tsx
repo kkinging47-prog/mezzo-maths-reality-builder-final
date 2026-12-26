@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
 
 const links = [
+  { to: '/lab', label: 'Maths Lab' },
   { to: '/student/worlds', label: 'Worlds' },
   { to: '/demo', label: 'Demo' },
   { to: '/vr-preview', label: 'VR Preview' },
@@ -41,3 +42,4 @@ export default function Header() {
     </header>
   );
 }
+

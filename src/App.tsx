@@ -16,6 +16,7 @@ import SponsorDashboard from './pages/SponsorDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import DemoPage from './pages/DemoPage';
 import VRPreviewPage from './pages/VRPreviewPage';
+import LabPage from './pages/LabPage';
 import NotFoundPage from './pages/NotFoundPage';
 import StudentSidebar from './components/StudentSidebar';
 
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="/sponsor/dashboard" element={<SponsorDashboard />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/demo" element={<DemoPage />} />
+          <Route path="/lab" element={<LabPage />} />
           <Route path="/vr-preview" element={<VRPreviewPage />} />
           <Route path="/worlds" element={<Navigate to="/student/worlds" replace />} />
           <Route path="*" element={<NotFoundPage />} />
@@ -59,3 +61,4 @@ export default function App() {
     </>
   );
 }
+
