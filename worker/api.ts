@@ -1,3 +1,5 @@
+import {apply,fresh,type ProjectAction} from '../src/projects/journal';
+import {isParking,parkingMetrics,bridgeMetrics,type Mission} from '../src/projects/simulation';
 import {lessons,assessmentValues} from '../src/lab/curriculum';
 import {labs} from '../src/lab/model';
 type DB=any;
@@ -72,6 +74,33 @@ export async function schoolApi(req:Request,env:{DB:DB}):Promise<Response>{
    if(!staff(m)&&!chosen)return err('No learner linked.',403);
    const q=chosen?db.prepare(summarySql+'AND learner_id=? GROUP BY learner_id,lesson_id').bind(m.school_id,chosen):db.prepare(summarySql+'GROUP BY learner_id,lesson_id').bind(m.school_id);
    return json({progress:(await q.all()).results.map(summary)});
+ }
+ if(p==='/api/school/projects'&&req.method==='GET'){
+   const requested=url.searchParams.get('learner'),mission=url.searchParams.get('mission');
+   if(requested&&!safeId(requested)||mission&&mission!=='parking'&&mission!=='bridge')return err('Invalid project request.');
+   if(!staff(m)&&requested&&requested!==m.learner_id)return err('Learner access denied.',403);
+   const chosen=staff(m)?requested:m.learner_id;if(!staff(m)&&!chosen)return err('No learner linked.',403);
+   if(chosen&&!await db.prepare('SELECT id FROM school_learners WHERE id=? AND school_id=? AND active=1').bind(chosen,m.school_id).first())return err('Learner not found.',404);
+   if(mission&&chosen){const row=await db.prepare('SELECT revision,state_json,updated_at FROM school_project_progress WHERE school_id=? AND learner_id=? AND mission=?').bind(m.school_id,chosen,mission).first();return json({revision:row?.revision??0,state:row?JSON.parse(row.state_json):fresh(mission as Mission),updatedAt:row?.updated_at??null});}
+   const q=chosen?db.prepare('SELECT p.* FROM school_project_progress p JOIN school_learners l ON p.learner_id=l.id AND p.school_id=l.school_id WHERE p.school_id=? AND p.learner_id=? AND l.active=1').bind(m.school_id,chosen):db.prepare('SELECT p.* FROM school_project_progress p JOIN school_learners l ON p.learner_id=l.id AND p.school_id=l.school_id WHERE p.school_id=? AND l.active=1').bind(m.school_id);
+   return json({projects:(await q.all()).results.map((r:any)=>{const s=JSON.parse(r.state_json);return {learnerId:r.learner_id,mission:r.mission,stage:s.stage,completed:s.complete,passed:s.passed,testRuns:s.attempts,cost:(isParking(s.design)?parkingMetrics(s.design):bridgeMetrics(s.design)).cost,updatedAt:r.updated_at};})});
+ }
+ if(p==='/api/school/projects'&&req.method==='POST'){
+   const b=await body(req),id=b.learnerId,mission=b.mission;
+   if(b.actorId!==uid||b.schoolId!==m.school_id)return err('Account changed. Sign in as original account.',403);
+   if(!safeId(id)||!safeId(b.event?.id)||!Number.isSafeInteger(b.revision)||b.revision<0||!['parking','bridge'].includes(mission))return err('Invalid project action.');
+   if(!staff(m)&&m.learner_id!==id)return err('Learner access denied.',403);
+   if(!await db.prepare('SELECT id FROM school_learners WHERE id=? AND school_id=? AND active=1').bind(id,m.school_id).first())return err('Learner not found.',404);
+   const args=[m.school_id,id,mission];const read=()=>db.prepare('SELECT revision,state_json,recent_json,updated_at FROM school_project_progress WHERE school_id=? AND learner_id=? AND mission=?').bind(...args).first();
+   const row=await read(),revision=row?.revision??0,state=row?JSON.parse(row.state_json):fresh(mission),recent:{id:string;revision:number}[]=row?JSON.parse(row.recent_json):[];
+   const prior=recent.find(e=>e.id===b.event.id);if(prior){if(prior.revision!==revision)return json({error:'A different device advanced after this action.',revision,state},409);return json({revision,state,accepted:b.event.id,updatedAt:row.updated_at});}
+   if(revision!==b.revision)return json({error:'A different device changed this project.',revision,state},409);
+   const next=apply(state,mission,b.event.action as ProjectAction);if(!next)return err('Project action is invalid for the current mission stage.',422);
+   const t=now(),encoded=JSON.stringify(next),ids=JSON.stringify([...recent.slice(-127),{id:b.event.id,revision:revision+1}]);
+   let result;if(!row)result=await db.prepare('INSERT OR IGNORE INTO school_project_progress(school_id,learner_id,mission,revision,state_json,recent_json,updated_at,actor_id) VALUES(?,?,?,1,?,?,?,?)').bind(...args,encoded,ids,t,uid).run();
+   else result=await db.prepare('UPDATE school_project_progress SET revision=revision+1,state_json=?,recent_json=?,updated_at=?,actor_id=? WHERE school_id=? AND learner_id=? AND mission=? AND revision=?').bind(encoded,ids,t,uid,...args,revision).run();
+   if(!result.meta.changes){const latest=await read();return json({error:'A different device changed this project.',revision:latest.revision,state:JSON.parse(latest.state_json)},409);}
+   return json({revision:revision+1,state:next,accepted:b.event.id,updatedAt:t});
  }
  if(p==='/api/school/events'&&req.method==='POST'){
    const b=await body(req),learnerId=b.learnerId;if(b.actorId!==uid||b.schoolId!==m.school_id)return err('Account changed. Sign in as the original account to sync.',403);if(!safeId(learnerId)||!Array.isArray(b.events)||b.events.length<1||b.events.length>25)return err('Invalid event batch.');
