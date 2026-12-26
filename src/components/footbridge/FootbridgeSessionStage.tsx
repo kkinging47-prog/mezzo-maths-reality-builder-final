@@ -5,6 +5,7 @@ import { DECISION_STORIES, MISSION_INTROS, MISSION_OUTROS } from '../../footbrid
 import { MissionId } from '../../footbridge/types';
 import { FootbridgeController } from '../../footbridge/useFootbridgeProject';
 import './footbridge-session-stage.css';
+import FootbridgePhoneViewer from '../../vr/FootbridgePhoneViewer';
 
 interface Props {
   c: FootbridgeController;
@@ -17,6 +18,7 @@ interface Props {
 export default function FootbridgeSessionStage({ c, missionId, missionTitle, scene, children }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [sceneFailed, setSceneFailed] = useState(false);
+  const [viewerOpen,setViewerOpen]=useState(false);
   useEffect(() => setSceneFailed(false), [scene]);
   const decisions = useMemo(() => decisionsForMission(missionId), [missionId]);
   const lastPage = decisions.length + 1;
@@ -101,6 +103,11 @@ export default function FootbridgeSessionStage({ c, missionId, missionTitle, sce
       </div>
     </div>
 
+    <div style={{margin:'1rem 0'}}>
+      <button type="button" className="btn btn-primary" onClick={()=>setViewerOpen(v=>!v)}>{viewerOpen?'Close immersive explorer':'Explore this mission in phone VR'}</button>
+      <p style={{fontSize:'.85rem',color:'#334155'}}>Explore the shared 3D scene and use headset controls to visit unlocked sessions. Complete written calculations and choices in the activity below. Removing the phone does not reset your work.</p>
+      {viewerOpen&&<FootbridgePhoneViewer c={c} title={story.title} detail={story.focus} onBack={()=>setPage(page-1)} onNext={next} canNext={canMoveForward&&!(mode==='finish'&&missionId===7)} onClose={()=>{setViewerOpen(false);requestAnimationFrame(()=>hostRef.current?.querySelector('.mission-render-host')?.scrollIntoView({block:'center'}))}}/>}
+    </div>
     <div className="mission-render-host">{children}</div>
 
     {mode === 'action' && !canMoveForward && <div className="session-locked-message"><span>🔐</span><div><strong>Complete this project action to continue.</strong><p>Your answer, choice or test result is saved here before the next part of the adventure opens.</p></div></div>}
@@ -121,3 +128,4 @@ function canContinueAction(c: FootbridgeController, decisionId: number) {
   if (decisionId === 29) return c.state.environmentTestStatus === 'STABLE';
   return Boolean(c.recordFor(decisionId)?.completed);
 }
+

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { createContext, useContext, useCallback, useMemo, useState } from 'react';
 import { canMoveVehicle, createParkingLevel, isParkingPuzzleSolved, moveVehicle, PARKING_LEVELS } from './trafficPuzzleEngine';
 
 export const PARKING_MATH_QUESTIONS = [
@@ -12,7 +12,7 @@ export const PARKING_MATH_QUESTIONS = [
   { text: 'A vehicle waits 2 minutes at each of 3 barriers. What is the total wait?', options: ['5 minutes', '6 minutes', '8 minutes', '9 minutes'], answer: 1, skill: 'Time' },
 ];
 
-export function useParkingPuzzle() {
+export function useParkingPuzzleState() {
   const [levelIndex, setLevelIndex] = useState(0);
   const [state, setState] = useState(() => createParkingLevel(0));
   const [selectedId, setSelectedId] = useState('mezzo');
@@ -63,4 +63,11 @@ export function useParkingPuzzle() {
   };
 }
 
-export type ParkingPuzzleController = ReturnType<typeof useParkingPuzzle>;
+export type ParkingPuzzleController = ReturnType<typeof useParkingPuzzleState>;
+export const ParkingPuzzleContext = createContext<ParkingPuzzleController | null>(null);
+export function useParkingPuzzle() {
+  const shared = useContext(ParkingPuzzleContext);
+  const local = useParkingPuzzleState();
+  return shared ?? local;
+}
+

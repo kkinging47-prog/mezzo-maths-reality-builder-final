@@ -1,0 +1,144 @@
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type MutableRefObject } from 'react';
+import * as THREE from 'three';
+import { clampEyeSpacing, dwellReady, orientationQuaternion, screenAngle, validOrientation, type OrientationSample } from './phoneVR';
+import './phone-viewer.css';
+
+export type ViewerAction = { id:string; label:string; run:()=>void; disabled?:boolean };
+type Mode = 'normal'|'motion'|'stereo';
+type Settings = { eyeSpacing:number; fov:number; distortion:number; quality:number };
+type Input = { sample:OrientationSample|null; center:number; confirm:number };
+const defaultSettings:Settings = {eyeSpacing:.064,fov:68,distortion:0,quality:.75};
+function Label({ text, size, color='#ffffff', bg='#193149' }: {text:string;size:[number,number];color?:string;bg?:string}) {
+  const map=useMemo(()=>{
+    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=Math.max(128,Math.round(1024*size[1]/size[0]));
+    const ctx=canvas.getContext('2d')!;ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
+    const words=text.split(/\s+/);let font=48;let lines:string[]=[];
+    do {ctx.font='600 '+font+'px Arial';lines=[];let line='';for(const w of words){const next=line?line+' '+w:w;if(ctx.measureText(next).width>944&&line){lines.push(line);line=w}else line=next}if(line)lines.push(line);if(lines.length*font*1.14<=canvas.height-22)break;font-=2;}while(font>18);
+    lines.forEach((l,i)=>ctx.fillText(l,512,canvas.height/2+(i-(lines.length-1)/2)*font*1.14,960));
+    const t=new THREE.CanvasTexture(canvas); t.colorSpace=THREE.SRGBColorSpace;return t;
+  },[text,size[0],size[1],color,bg]);
+  useEffect(()=>()=>map.dispose(),[map]);
+  return <mesh><planeGeometry args={size}/><meshBasicMaterial map={map} toneMapped={false} /></mesh>
+}
+function Board({actions,title,detail,base,mode,input}:{actions:ViewerAction[];title:string;detail:string;base:THREE.Quaternion;mode:Mode;input:MutableRefObject<Input>}) {
+  const group=useRef<THREE.Group>(null);const marker=useRef<THREE.Mesh>(null);const {camera}=useThree();
+  const current=useRef('');const held=useRef(0);const fired=useRef(false);const lastConfirm=useRef(0);
+  const ray=useMemo(()=>new THREE.Raycaster(),[]);
+  const [hover,setHover]=useState('');
+  const [page,setPage]=useState(0);
+  const pageSize=6;const pageCount=Math.max(1,Math.ceil(actions.length/pageSize));const actualPage=Math.min(page,pageCount-1);
+  let visible=actions.slice(actualPage*pageSize,actualPage*pageSize+pageSize);
+  if(pageCount>1)visible=[...visible,{id:'board-page',label:'More controls ('+(actualPage+1)+'/'+pageCount+')',run:()=>setPage((actualPage+1)%pageCount)}];
+  const rows=Math.ceil(visible.length/2);
+  useEffect(()=>{current.current='';held.current=0;fired.current=false;setHover('')},[actions.map(a=>a.id+':'+a.disabled).join('|'),actualPage]);
+  useFrame((_,delta)=>{
+    if(!group.current)return;
+    // Fixed at the starting view: turn your head to aim at the board. The crosshair stays centred.
+    if(mode==='normal') {group.current.quaternion.copy(camera.quaternion);group.current.position.copy(camera.position).add(new THREE.Vector3(0,0,-3.7).applyQuaternion(camera.quaternion));}
+    else {group.current.quaternion.copy(base);group.current.position.copy(camera.position).add(new THREE.Vector3(0,0,-3.7).applyQuaternion(base));}
+    if(marker.current) {marker.current.position.copy(camera.position).add(new THREE.Vector3(0,0,-1.5).applyQuaternion(camera.quaternion));marker.current.quaternion.copy(camera.quaternion);}
+    group.current.updateMatrixWorld(true);
+    ray.setFromCamera(new THREE.Vector2(0,0),camera as THREE.PerspectiveCamera);
+    const id=ray.intersectObject(group.current,true).map(i=>i.object.parent?.userData?.actionId).find(Boolean)??'';
+    if(id!==current.current){current.current=id;held.current=0;fired.current=false;setHover(id)}
+    const action=visible.find(a=>a.id===id&&!a.disabled);
+    if(action&&mode!=='normal'&&input.current.sample){held.current+=Math.min(delta,.1);if(!fired.current&&dwellReady(held.current)){fired.current=true;action.run()}}
+    if(input.current.confirm!==lastConfirm.current){lastConfirm.current=input.current.confirm;if(action&&!fired.current){fired.current=true;action.run()}}
+    if(marker.current) {const mat=marker.current.material as THREE.MeshBasicMaterial;mat.color.set(action ? (fired.current?'#34d399':'#facc15'):'#ffffff');marker.current.scale.setScalar(action?1+Math.min(held.current,1.25)*.4:1)}
+  });
+  return <>
+    <group ref={group}>
+      <group position={[0,1.02,0]}><Label text={title} size={[2.65,.30]} bg="#0a2745"/></group>
+      <group position={[0,.6,0]}><Label text={detail} size={[2.65,.48]} bg="#123b52"/></group>
+      {visible.map((a,i)=><group key={a.id} position={[(i%2===0?-.69:.69),.16-Math.floor(i/2)*.31,0]} userData={{actionId:a.id}} onClick={e=>{e.stopPropagation();if(!a.disabled&&mode==='normal')a.run()}}>
+        <Label text={a.label} size={[1.31,.27]} bg={a.disabled?'#49525c':hover===a.id?'#126b55':'#205680'} color={a.disabled?'#b9c0c9':'#fff'}/>
+        <mesh visible={false} userData={{ignore:true}}><planeGeometry args={[1.31,.27]}/><meshBasicMaterial /></mesh>
+      </group>)}
+      <group position={[0,.06-rows*.31,0]}><Label text={mode==='normal'?'Click a control • drag to explore':'Look at a control for 1.25s • centre to find the board'} size={[2.65,.24]} bg="#0a2745"/></group>
+    </group>
+    {mode!=='normal'&&<mesh ref={marker} renderOrder={999}><ringGeometry args={[.009,.014,24]}/><meshBasicMaterial color="white" depthTest={false} depthWrite={false}/></mesh>}
+  </>;
+}
+function CameraRig({mode,settings,input,base,target}:{mode:Mode;settings:Settings;input:MutableRefObject<Input>;base:THREE.Quaternion;target:[number,number,number]}) {
+  const {camera}=useThree(); const initial=useRef<THREE.Quaternion|null>(null);const lastCenter=useRef(-1);
+  useEffect(()=>{camera.lookAt(...target);base.copy(camera.quaternion);initial.current=null;lastCenter.current=-1},[camera,mode,target.join(',')]);
+  useFrame(()=>{
+    if(!(camera instanceof THREE.PerspectiveCamera))return;
+    if(camera.fov!==settings.fov){camera.fov=settings.fov;camera.updateProjectionMatrix()}
+    if(mode==='normal')return;
+    const sample=input.current.sample;if(!sample)return;
+    const q=orientationQuaternion(sample,screenAngle());
+    if(!initial.current||lastCenter.current!==input.current.center){initial.current=q.clone();lastCenter.current=input.current.center}
+    camera.quaternion.copy(base).multiply(initial.current.clone().invert()).multiply(q);
+    camera.updateMatrixWorld();
+  },-2);
+  return null;
+}
+function EyeRenderer({mode,settings}:{mode:Mode;settings:Settings}) {
+  const {gl,scene,camera,size}=useThree();
+  const stereo=useMemo(()=>new THREE.StereoCamera(),[]);
+  const resources=useMemo(()=>{
+    const left=new THREE.WebGLRenderTarget(1,1),right=new THREE.WebGLRenderTarget(1,1);
+    const quadScene=new THREE.Scene();const quadCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+    const material=new THREE.ShaderMaterial({uniforms:{left:{value:left.texture},right:{value:right.texture},k:{value:0}},vertexShader:'varying vec2 vUV; void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D left; uniform sampler2D right; uniform float k; varying vec2 vUV; void main(){bool l=vUV.x<0.5; vec2 uv=vec2(fract(vUV.x*2.),vUV.y);vec2 p=uv*2.-1.;uv=(p*(1.+k*dot(p,p))+1.)/2.;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);}else{gl_FragColor=l?texture2D(left,uv):texture2D(right,uv);}\n#include <colorspace_fragment>\n}'});
+    const geometry=new THREE.PlaneGeometry(2,2);quadScene.add(new THREE.Mesh(geometry,material));return{left,right,quadScene,quadCamera,material,geometry};
+  },[]);
+  useEffect(()=>()=>{resources.left.dispose();resources.right.dispose();resources.material.dispose();resources.geometry.dispose()},[resources]);
+  useEffect(()=>{const d=gl.getDrawingBufferSize(new THREE.Vector2());resources.left.setSize(Math.max(1,Math.floor(d.x/2)),Math.max(1,Math.floor(d.y)));resources.right.setSize(resources.left.width,resources.left.height)},[size.width,size.height,settings.quality,gl,resources]);
+  useFrame(()=>{
+    if(mode!=='stereo'||!(camera instanceof THREE.PerspectiveCamera)){gl.render(scene,camera);return}
+    camera.updateMatrixWorld();stereo.eyeSep=clampEyeSpacing(settings.eyeSpacing);stereo.aspect=.5;stereo.update(camera);
+    resources.material.uniforms.k.value=settings.distortion;
+    gl.setRenderTarget(resources.left);gl.clear();gl.render(scene,stereo.cameraL);
+    gl.setRenderTarget(resources.right);gl.clear();gl.render(scene,stereo.cameraR);
+    gl.setRenderTarget(null);gl.clear();gl.render(resources.quadScene,resources.quadCamera);
+  },1);
+  return null;
+}
+class CanvasGuard extends Component<{children:ReactNode;resetKey:string},{failed:boolean}> {
+  state={failed:false};static getDerivedStateFromError(){return {failed:true}}
+  componentDidUpdate(prev:{resetKey:string}){if(prev.resetKey!==this.props.resetKey&&this.state.failed)this.setState({failed:false})}
+  render(){return this.state.failed?<div role="alert" className="phone-vr-error">3D graphics unavailable. Return to the normal learning questions or try again on a WebGL-capable phone.</div>:this.props.children}
+}
+export function PhoneViewer({title,detail,actions,children,position=[0,3,8],target=[0,1,0]}:{title:string;detail:string;actions?:ViewerAction[];children:ReactNode;position?:[number,number,number];target?:[number,number,number]}) {
+  const [mode,setMode]=useState<Mode>('normal');const [settings,setSettings]=useState(defaultSettings);
+  const [sensor,setSensor]=useState('Not checked');const [controller,setController]=useState('No gamepad detected');const [wide,setWide]=useState(window.innerWidth>window.innerHeight);
+  const [prepared,setPrepared]=useState(false);
+  const input=useRef<Input>({sample:null,center:0,confirm:0});const frame=useRef<HTMLDivElement>(null);const base=useMemo(()=>new THREE.Quaternion(),[]);
+  const modeRef=useRef(mode);modeRef.current=mode;
+  const exit=()=>{setMode('normal');if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});};
+  useEffect(()=>{
+    const orient=(e:DeviceOrientationEvent)=>{if(validOrientation(e)){input.current.sample=e;setSensor('Motion data detected')}};
+    const resize=()=>setWide(window.innerWidth>window.innerHeight);
+    const rotate=()=>{input.current.center++;resize()};
+    const fullscreen=()=>{if(!document.fullscreenElement&&modeRef.current==='stereo')setMode('normal')};
+    const key=(e:KeyboardEvent)=>{if(e.repeat)return;if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)return;if(modeRef.current==='normal')return;if(e.key==='Escape'){exit();return}if(e.key.toLowerCase()==='r'){input.current.center++;return}if(e.key==='Enter'||e.key===' '){e.preventDefault();input.current.confirm++}};
+    const visibility=()=>{if(document.hidden)exit()};
+    window.addEventListener('deviceorientation',orient);window.addEventListener('resize',resize);screen.orientation?.addEventListener('change',rotate);document.addEventListener('fullscreenchange',fullscreen);document.addEventListener('visibilitychange',visibility);window.addEventListener('keydown',key);
+    let raf=0;const pressed=new Map<number,boolean[]>();const poll=()=>{let pads:Gamepad[]=[];try{pads=Array.from(navigator.getGamepads?.()??[]).filter(Boolean) as Gamepad[]}catch{/* Permission unavailable; gaze and keyboard remain usable. */}setController(pads.length?'Gamepad connected: '+pads[0].id.slice(0,75):'No gamepad detected');const active=new Set<number>();for(const pad of pads){active.add(pad.index);const old=pressed.get(pad.index)??[];const next=pad.buttons.map(b=>b.pressed);if(modeRef.current!=='normal'){if(next[0]&&!old[0])input.current.confirm++;if(next[2]&&!old[2])input.current.center++;if(next[1]&&!old[1])exit()}pressed.set(pad.index,next)}for(const id of pressed.keys())if(!active.has(id))pressed.delete(id);raf=requestAnimationFrame(poll)};raf=requestAnimationFrame(poll);
+    return()=>{if(document.fullscreenElement===frame.current)void document.exitFullscreen().catch(()=>{});cancelAnimationFrame(raf);window.removeEventListener('deviceorientation',orient);window.removeEventListener('resize',resize);screen.orientation?.removeEventListener('change',rotate);document.removeEventListener('fullscreenchange',fullscreen);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('keydown',key)};
+  },[]);
+  async function checkMotion(){
+    setSensor('Waiting for sensor data — if nothing changes, use 3D touch.');
+    try {const ctor=window.DeviceOrientationEvent as typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};if(!ctor){setSensor('Device orientation unavailable');return false}if(ctor.requestPermission&&await ctor.requestPermission()!=='granted'){setSensor('Motion permission denied');return false}setPrepared(true);return true}catch{setSensor('Motion permission unavailable');return false}
+  }
+  async function start(next:Mode){if(next==='normal'){exit();return}if(!prepared&&!await checkMotion())return;
+    if(next==='stereo'&&!wide){setSensor('Rotate the phone to landscape first');return}
+    input.current.center++;setMode(next);if(next==='stereo'){try{await frame.current?.requestFullscreen?.()}catch{/* fixed-position fallback */}}
+  }
+  const boardActions=[...(actions??[]),{id:'recenter',label:'Recenter view',run:()=>{input.current.center++}},{id:'exit-vr',label:'Back to questions',run:exit}];
+  return <section className="phone-vr">
+    <div className="phone-vr-heading"><div><span>MEZZO VR · STAGING</span><h3>{title}</h3><p>{detail}</p></div><div className="phone-vr-modes" aria-label="Display mode"><button type="button" aria-pressed={mode==='normal'} onClick={()=>void start('normal')}>3D touch</button><button type="button" aria-pressed={mode==='motion'} onClick={()=>void start('motion')}>360°</button><button type="button" aria-pressed={mode==='stereo'} onClick={()=>void start('stereo')}>Phone VR</button></div></div>
+    <details className="phone-vr-setup"><summary>Headset compatibility &amp; calibration</summary><p>Use a seated, supervised session. Start with a phone in landscape and check motion before inserting the phone. If no motion data appears, use 3D touch. This generic viewer is not yet calibrated for the RCT-V10Pro. Confirm that the 3D scene actually renders before entering VR.</p><button type="button" onClick={()=>void checkMotion()}>Check motion sensors</button><p role="status">{sensor} · {controller}</p><div className="phone-vr-settings"><label>Eye separation {Math.round(settings.eyeSpacing*1000)} mm<input type="range" min="45" max="75" step="1" value={settings.eyeSpacing*1000} onChange={e=>setSettings(s=>({...s,eyeSpacing:Number(e.target.value)/1000}))}/></label><label>Field of view {settings.fov}°<input type="range" min="50" max="85" value={settings.fov} onChange={e=>setSettings(s=>({...s,fov:Number(e.target.value)}))}/></label><label>Lens warp (experimental) {settings.distortion.toFixed(2)}<input type="range" min="-.15" max=".25" step=".01" value={settings.distortion} onChange={e=>setSettings(s=>({...s,distortion:Number(e.target.value)}))}/></label><label>Graphics quality<select value={settings.quality} onChange={e=>setSettings(s=>({...s,quality:Number(e.target.value)}))}><option value=".5">Low</option><option value=".75">Balanced</option><option value="1">High</option></select></label></div><p>Gamepad: A / enter confirms, X / R recentres, B / Escape exits. Dwell selection works without a controller.</p></details>
+    <div ref={frame} className={'phone-vr-frame '+(mode==='stereo'?'phone-vr-stereo':'')} data-viewer-mode={mode}>
+      <CanvasGuard resetKey={mode}><Canvas dpr={settings.quality} camera={{position,fov:settings.fov,near:.05,far:100}} gl={{antialias:false,powerPreference:'low-power'}}><color attach="background" args={['#b8dfee']}/><ambientLight intensity={1.2}/><directionalLight position={[4,8,5]} intensity={1.5}/>{children}<CameraRig mode={mode} settings={settings} input={input} base={base} target={target}/>{mode==='normal'&&<OrbitControls target={target} enablePan={false} minDistance={3} maxDistance={18}/>}{mode!=='normal'&&<Board title={title} detail={detail} actions={boardActions} base={base} mode={mode} input={input}/>}<EyeRenderer mode={mode} settings={settings}/></Canvas></CanvasGuard>
+      {mode==='stereo'&&!wide&&<div className="phone-rotate"><strong>Rotate to landscape</strong><button onClick={exit}>Exit viewer</button></div>}
+      {mode!=='normal'&&<div className="phone-vr-exit"><span className="phone-motion-status">{sensor}</span><button type="button" onClick={()=>{input.current.center++}}>Recenter</button><button type="button" onClick={exit}>Exit VR</button></div>}
+    </div>
+    {mode!=='stereo'&&<div className="phone-vr-status" role="status">{mode==='motion'?'360° view: '+sensor:'Touchscreen 3D view'} · {controller}</div>}
+    {mode!=='stereo'&&actions&&<div className="phone-vr-actions">{actions.map(a=><button type="button" key={a.id} disabled={a.disabled} onClick={a.run}>{a.label}</button>)}</div>}
+  </section>
+}

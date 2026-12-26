@@ -1,22 +1,3 @@
 import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
-
-export default function VRPreviewPage() {
-  return (
-    <PageShell>
-      <section className="section vr-section">
-        <div>
-          <span className="eyebrow">VR preview</span>
-          <h1>A classroom-ready path toward immersive maths.</h1>
-          <p>The MVP uses lightweight browser visuals now. Later, the same mission data can power WebXR, React Three Fiber and VR lab experiences.</p>
-          <Link className="btn btn-primary" to="/demo">Try a mission</Link>
-        </div>
-        <div className="vr-card card">
-          <div className="vr-headset">🥽</div>
-          <h3>Future VR experience</h3>
-          <p>Students will stand inside bridges, markets, cities and space labs while solving maths.</p>
-        </div>
-      </section>
-    </PageShell>
-  );
-}
+export default function VRPreviewPage(){return <PageShell><section className="section vr-section"><div><span className="eyebrow">Mezzo VR · pilot</span><h1>Explore mathematics in a phone headset.</h1><p>Choose a mission, complete its learning activities, then explore in 3D, motion-controlled 360° or split-screen phone VR. No paid APIs or separate app are required.</p><div className="action-row"><Link className="btn btn-primary" to="/student/project/footbridge-stream">Footbridge adventure</Link><Link className="btn btn-ghost" to="/student/project/smart-car-parking-system">Smart Parking lab</Link></div></div><div className="vr-card card"><div className="vr-headset">🥽</div><h3>Check your phone before inserting it</h3><p>Landscape screen, motion sensor access, and a physically compatible passive headset are required for phone VR. Gaze and optional paired gamepad controls are available. This is a staging pilot; the RCT-V10Pro requires physical validation.</p></div></section></PageShell>}

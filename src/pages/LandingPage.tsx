@@ -30,8 +30,8 @@ const featureCards = [
   },
   {
     icon: '⌘',
-    title: 'Future-Ready VR Learning',
-    body: 'The platform is designed to support VR glasses and immersive learning experiences in the future.',
+    title: 'Mezzo VR Learning Pilot',
+    body: 'Explore the Footbridge and Smart Parking phone VR pilot. Physical headset validation is still required.',
   },
 ];
 
@@ -114,10 +114,10 @@ export default function LandingPage() {
             <div className="figma-vr-cards">
               <article><span>▱</span><strong>Web Mode Today</strong><p>Students can build from any modern browser.</p></article>
               <article><span>▰</span><strong>Interactive Missions</strong><p>Every answer unlocks part of a real-world project.</p></article>
-              <article><span>⌘</span><strong>VR Ready Future</strong><p>Prepared for immersive learning and school VR labs.</p></article>
+              <article><span>⌘</span><strong>Phone VR Pilot</strong><p>Prepared for immersive learning and school VR labs.</p></article>
             </div>
             <div className="figma-actions figma-actions-center">
-              <Link className="figma-btn figma-btn-white" to="/vr-preview">Preview VR Mode</Link>
+              <Link className="figma-btn figma-btn-white" to="/vr-preview">Open Mezzo VR</Link>
               <Link className="figma-btn figma-btn-outline-white" to="/demo">Book School VR Lab Demo</Link>
             </div>
           </div>
@@ -126,3 +126,4 @@ export default function LandingPage() {
     </PageShell>
   );
 }
+

@@ -22,7 +22,7 @@ const stageLabels = [
   'Test the completed bridge',
 ];
 
-function GroundBox({ position, scale, color }: { position: [number, number, number]; scale: [number, number, number]; color: string }) {
+export function GroundBox({ position, scale, color }: { position: [number, number, number]; scale: [number, number, number]; color: string }) {
   return (
     <mesh position={position} receiveShadow>
       <boxGeometry args={scale} />
@@ -31,7 +31,7 @@ function GroundBox({ position, scale, color }: { position: [number, number, numb
   );
 }
 
-function Tree({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+export function Tree({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
   return (
     <group position={position} scale={scale}>
       <mesh castShadow position={[0, 0.7, 0]}>
@@ -46,7 +46,7 @@ function Tree({ position, scale = 1 }: { position: [number, number, number]; sca
   );
 }
 
-function House({ position, color, label }: { position: [number, number, number]; color: string; label: string }) {
+export function House({ position, color, label, showLabels = true }: { position: [number, number, number]; color: string; label: string; showLabels?: boolean }) {
   return (
     <group position={position}>
       <mesh castShadow position={[0, 0.45, 0]}>
@@ -61,9 +61,9 @@ function House({ position, color, label }: { position: [number, number, number];
         <boxGeometry args={[0.2, 0.38, 0.03]} />
         <meshStandardMaterial color="#3b2f2f" />
       </mesh>
-      <Html center position={[0, 1.55, 0]} style={{ pointerEvents: 'none' }}>
+      {showLabels && <Html center position={[0, 1.55, 0]} style={{ pointerEvents: 'none' }}>
         <span className="vr-site-label">{label}</span>
-      </Html>
+      </Html>}
     </group>
   );
 }
@@ -111,7 +111,7 @@ function StageLabel({ buildStage }: { buildStage: number }) {
   );
 }
 
-function FlowingWater() {
+export function FlowingWater() {
   const mat = useRef<THREE.MeshStandardMaterial | null>(null);
   useFrame(({ clock }) => {
     if (mat.current) {
@@ -136,7 +136,7 @@ function FlowingWater() {
   );
 }
 
-function BridgeBuild({ buildStage }: { buildStage: number }) {
+export function BridgeBuild({ buildStage, showLabels = true }: { buildStage: number; showLabels?: boolean }) {
   const stage = Math.min(buildStage, 6);
   return (
     <group>
@@ -154,9 +154,9 @@ function BridgeBuild({ buildStage }: { buildStage: number }) {
             <boxGeometry args={[0.08, 0.42, 0.08]} />
             <meshStandardMaterial color="#f97316" />
           </mesh>
-          <Html center position={[0, 0.65, -2.9]} style={{ pointerEvents: 'none' }}>
+          {showLabels && <Html center position={[0, 0.65, -2.9]} style={{ pointerEvents: 'none' }}>
             <span className="vr-site-label yellow">Span measured: safe crossing width</span>
-          </Html>
+          </Html>}
         </group>
       )}
 
@@ -232,9 +232,9 @@ function BridgeBuild({ buildStage }: { buildStage: number }) {
 
       {stage >= 6 && (
         <group>
-          <Html center position={[0, 1.95, 0]} style={{ pointerEvents: 'none' }}>
+          {showLabels && <Html center position={[0, 1.95, 0]} style={{ pointerEvents: 'none' }}>
             <span className="vr-site-label complete">Completed bridge ready for testing</span>
-          </Html>
+          </Html>}
           <mesh position={[0, 1.72, -0.72]}>
             <boxGeometry args={[4.8, 0.05, 0.05]} />
             <meshStandardMaterial color="#22c55e" emissive="#0f766e" emissiveIntensity={0.15} />
@@ -245,7 +245,7 @@ function BridgeBuild({ buildStage }: { buildStage: number }) {
   );
 }
 
-function AnimatedLearners({ buildStage, testStart }: { buildStage: number; testStart: number | null }) {
+export function AnimatedLearners({ buildStage, testStart }: { buildStage: number; testStart: number | null }) {
   const learners = useRef<(THREE.Group | null)[]>([]);
 
   useFrame(() => {
@@ -451,3 +451,4 @@ export default function BridgeVRConstructionSite({ buildStage, feedback }: Bridg
     </section>
   );
 }
+

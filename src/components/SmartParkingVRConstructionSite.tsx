@@ -9,7 +9,7 @@ import ParkingPuzzleControls from './ParkingPuzzleControls';
 
 type Props = { buildStage: number; feedback?: string };
 
-function VRVehicle({ vehicle, selected, onSelect }: { vehicle: ParkingVehicle; selected: boolean; onSelect: () => void }) {
+function VRVehicle({ vehicle, selected, onSelect, labels = true }: { vehicle: ParkingVehicle; selected: boolean; onSelect: () => void; labels?:boolean }) {
   const cell = 1;
   const x = -3 + (vehicle.col + (vehicle.orientation === 'horizontal' ? vehicle.length / 2 : .5)) * cell;
   const z = -3 + (vehicle.row + (vehicle.orientation === 'vertical' ? vehicle.length / 2 : .5)) * cell;
@@ -19,11 +19,11 @@ function VRVehicle({ vehicle, selected, onSelect }: { vehicle: ParkingVehicle; s
     {selected ? <mesh position={[0, -.18, 0]}><boxGeometry args={[width + .18, .05, depth + .18]} /><meshStandardMaterial color="#facc15" emissive="#ca8a04" emissiveIntensity={.5} /></mesh> : null}
     <mesh castShadow><boxGeometry args={[width, .38, depth]} /><meshStandardMaterial color={vehicle.color} roughness={.55} /></mesh>
     <mesh castShadow position={[0, .28, 0]}><boxGeometry args={[width * .58, .26, depth * .58]} /><meshStandardMaterial color={vehicle.goal ? '#bfdbfe' : '#e2e8f0'} /></mesh>
-    <Text position={[0, .55, 0]} rotation={[-Math.PI / 2, 0, 0]} fontSize={.16} color="#fff" anchorX="center">{vehicle.goal ? 'MEZZO' : vehicle.name}</Text>
+    {labels && <Text position={[0, .55, 0]} rotation={[-Math.PI / 2, 0, 0]} fontSize={.16} color="#fff" anchorX="center">{vehicle.goal ? 'MEZZO' : vehicle.name}</Text>}
   </group>;
 }
 
-function VRParkingWorld({ game }: { game: ParkingPuzzleController }) {
+export function VRParkingWorld({ game, labels = true }: { game: ParkingPuzzleController; labels?:boolean }) {
   const exitZ = -3 + (game.state.exitRow + .5);
   return <group>
     <mesh receiveShadow position={[0, -.08, 0]}><boxGeometry args={[9, .15, 8]} /><meshStandardMaterial color="#86efac" /></mesh>
@@ -33,9 +33,9 @@ function VRParkingWorld({ game }: { game: ParkingPuzzleController }) {
       <mesh position={[0, .08, -3 + i]}><boxGeometry args={[6, .025, .025]} /><meshBasicMaterial color="#64748b" /></mesh>
     </group>)}
     <mesh position={[3.6, .08, exitZ]}><boxGeometry args={[1.2, .08, .82]} /><meshStandardMaterial color="#22c55e" /></mesh>
-    <Text position={[3.65, .16, exitZ]} rotation={[-Math.PI / 2, 0, 0]} fontSize={.2} color="#052e16" anchorX="center">EXIT</Text>
-    {game.state.vehicles.map(vehicle => <VRVehicle key={vehicle.id} vehicle={vehicle} selected={game.selectedId === vehicle.id} onSelect={() => game.selectVehicle(vehicle.id)} />)}
-    <Text position={[0, .1, -3.75]} rotation={[-Math.PI / 2, 0, 0]} fontSize={.28} color="#0f172a" anchorX="center">{game.state.title} · Select a vehicle</Text>
+    {labels && <Text position={[3.65, .16, exitZ]} rotation={[-Math.PI / 2, 0, 0]} fontSize={.2} color="#052e16" anchorX="center">EXIT</Text>}
+    {game.state.vehicles.map(vehicle => <VRVehicle labels={labels} key={vehicle.id} vehicle={vehicle} selected={game.selectedId === vehicle.id} onSelect={() => game.selectVehicle(vehicle.id)} />)}
+    {labels && <Text position={[0, .1, -3.75]} rotation={[-Math.PI / 2, 0, 0]} fontSize={.28} color="#0f172a" anchorX="center">{game.state.title} · Select a vehicle</Text>}
   </group>;
 }
 
@@ -77,3 +77,4 @@ export default function SmartParkingVRConstructionSite({ buildStage, feedback }:
     <style>{`.parking-vr{padding:1rem;border-radius:24px;background:linear-gradient(135deg,#0f172a,#172554);color:#fff}.parking-vr>header{display:flex;justify-content:space-between;gap:1rem;margin-bottom:1rem}.parking-vr header span{font-size:.72rem;font-weight:900;letter-spacing:.08em;color:#93c5fd}.parking-vr h3{font-size:clamp(1.35rem,3vw,2rem);margin:.2rem 0}.parking-vr header p{margin:0;color:#cbd5e1}.parking-vr header>div:last-child{display:grid;grid-template-columns:auto auto;gap:.15rem .5rem;align-content:start;padding:.7rem;border:1px solid #475569;border-radius:14px}.parking-vr header>div:last-child strong{color:#facc15}.parking-vr-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.6fr);gap:1rem}.parking-vr-canvas{height:620px;min-height:480px;border-radius:18px;overflow:hidden;border:2px solid #60a5fa}.parking-xr-launch{margin-top:.65rem}.parking-vr-help,.parking-vr-feedback{padding:.7rem;border-radius:10px;background:#1e293b;color:#dbeafe;font-weight:700;font-size:.82rem}.parking-vr-locked{padding:2rem;text-align:center;border-radius:22px;background:#eff6ff;color:#1e3a8a;border:2px solid #93c5fd}@media(max-width:900px){.parking-vr-layout{grid-template-columns:1fr}.parking-vr-canvas{height:520px}}@media(max-width:540px){.parking-vr>header{display:grid}.parking-vr-canvas{height:430px}}`}</style>
   </section>;
 }
+

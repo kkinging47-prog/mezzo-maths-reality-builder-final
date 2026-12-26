@@ -207,7 +207,7 @@ export default function SmartParking2DConstructionSite({ buildStage, feedback }:
                 <rect className={testing ? 'barrier-arm test' : 'barrier-arm'} x="12" y="5" width="168" height="14" rx="7" fill="#f8fafc" stroke="#ef4444" strokeWidth="4" />
               </g>
 
-              {testing && <g className="test-car"><Car x="52" y="512" color="#14b8a6" label="IN" /></g>}
+              {testing && <g className="test-car"><Car x={52} y={512} color="#14b8a6" label="IN" /></g>}
             </g>
           )}
         </svg>
@@ -233,3 +233,4 @@ export default function SmartParking2DConstructionSite({ buildStage, feedback }:
     </div>
   );
 }
+
