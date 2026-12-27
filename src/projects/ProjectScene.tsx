@@ -6,6 +6,9 @@ import {SiteMaterials,useSurface,useBlockMaterial,Water,Rain,GroundCover,Contact
 import {Car} from './vehicles';
 import {CommunityScene} from './communityScene';
 import {ParkingLife,BridgeLife} from './communityActors';
+import {FlowingRiver} from './riverFlow';
+import {BridgeConstructionSite,BridgeVehicleTrial} from './bridgeConstruction';
+import {bridgePedestrianPose,bridgePedestrianDuration} from './bridgeSiteLife';
 import {communityVehiclePosition,communityVehicleLights} from './community';
 import {SiteDetail} from './siteDetail';
 import {Person} from './people';
@@ -67,21 +70,26 @@ function Scene({p,time,buildStep=4,progress=1,survey,mission='parking',guide=0,s
  </group>}
  const dm=bridgeMetrics(d),flood=run&&time>bridge!.duration*.35;
  return <group scale={.52}>
- <SiteDetail mission="bridge" storm={flood}/><BridgeLife speaker={communitySpeaker}/><Block p={[0,-1.04,0]} s={[44,1.8,29]} c="#b49b75"/>
- {[-1,1].map(sign=><group key={sign}><Block p={[sign*14,-.2,0]} s={[16,1,29]} c="#83a269"/><Block p={[sign*14,.35,0]} s={[16,.13,2.5]} c="#bd986c"/><House x={sign*13} z={-6} w={6} h={3} d={4}/><House x={sign*18} z={5} w={5} h={2.7} d={3.5} color="#d9b786"/><Tree x={sign*11} z={8}/><Tree x={sign*19} z={-12} scale={.85}/></group>)}
- {[-1,1].flatMap(side=>Array.from({length:12},(_,i)=><mesh key={side+':'+i} position={[side*(6.05+Math.sin(i)*.22),.28,-12+i*2.1]} rotation={[.2,i,0]}><dodecahedronGeometry args={[.42+(i%3)*.12,0]}/><meshStandardMaterial color={i%2?'#8f9386':'#a59a82'} roughness={1}/></mesh>))}
- <House x={-19} z={-13} w={6} h={2.7} color="#e5cf9a"/><House x={18} z={-13} w={6} h={2.7} color="#ba9a72"/>
- <Water flood={flood}/><Rain active={flood}/><GroundCover bridge/>
- {Array.from({length:11},(_,i)=><Block key={i} p={[Math.sin(i*2.1)*3,(flood?2.02:.49),-12+i*2.3]} s={[2.1,.015,.09]} c="#b3e0d9"/>)}
+ <SiteDetail mission="bridge" storm={flood}/><BridgeLife speaker={communitySpeaker}/><Block p={[0,-1.04,0]} s={[76,1.8,54]} c="#b49b75"/>
+ {[-1,1].map(sign=><group key={sign}><Block p={[sign*22,-.2,0]} s={[32,1,54]} c="#83a269"/>
+ <Block p={[sign*(d.length/2+5.9),.35,0]} s={[4.2,.13,2.5]} c="#bd986c"/>
+ <House x={sign*13} z={-13} w={6} h={3} d={4}/><House x={sign*19} z={14} w={6} h={3} d={4} color="#d9b786"/><House x={sign*31} z={15} w={7} h={3.1} d={5} color="#d6c1a0"/>
+ <House x={sign*30} z={-15} w={7} h={3} d={5} color="#c6b397"/><Tree x={sign*10} z={20}/><Tree x={sign*19} z={-20} scale={.85}/><Tree x={sign*35} z={19} scale={.8}/>
+ </group>)}
+ {[-1,1].flatMap(side=>Array.from({length:22},(_,i)=><mesh key={side+':'+i} position={[side*(6.05+Math.sin(i)*.22),.28,-25+i*2.4]} rotation={[.2,i,0]}><dodecahedronGeometry args={[.42+(i%3)*.12,0]}/><meshStandardMaterial color={i%2?'#8f9386':'#a59a82'} roughness={1}/></mesh>))}
+ <FlowingRiver flood={flood}/><Rain active={flood}/><GroundCover bridge/>
+ <BridgeConstructionSite stage={p.stage} built={p.built} step={buildStep} progress={progress} d={d}/>
+ {run&&<BridgeVehicleTrial d={d} time={time}/>}
+ {p.built&&[-1,1].map(side=><group key={side} position={[side*(d.length/2+4.4),.35,0]}>{[-1,1].map(z=><Block key={z} p={[0,.43,z*(d.width/2+.28)]} s={[.22,.86,.23]} c="#dbb34c"/>)}<group position={[0,1.45,side===1?-2.0:2.0]}><Label text="PEDESTRIANS ONLY" size={[3.1,.6]} bg="#684d32"/></group></group>)}
  {p.stage<2?<>{[-1,1].flatMap(sign=>[0,1,2].map(i=><WalkingVisitor key={sign+':'+i} x={sign*(8+i*1.1)} y={.35} z={i*.9} distance={.7} i={i}/>))}</>:<>
  {part(1)&&[-1,1].map((sign,i)=><Block key={sign} p={[sign*(d.length/2-.5),d.height*factor(1,i,2)/2,0]} s={[1,d.height*factor(1,i,2),d.width+.4]} c="#9c9e9d"/>)}
  {part(1)&&d.pier&&<Block p={[0,d.height*factor(1)/2,0]} s={[.85,d.height*factor(1),d.width*.8]} c="#b0aaa0"/>}
  {part(2)&&Array.from({length:dm.planks},(_,i)=><Block key={i} p={[-d.length/2+.25+i*.5,d.height+(1-factor(2,i,dm.planks))*3,0]} s={[.48*factor(2,i,dm.planks),.22*factor(2,i,dm.planks),d.width*factor(2,i,dm.planks)]} c={p.built?'#99734e':'#b3a28a'}/>)}
  {part(3)&&[-1,1].map(side=><group key={side} position={[0,(1-factor(3))*3,0]} scale={[1,Math.max(.001,factor(3)),1]}>{d.type==='beam'&&<Block p={[0,d.height-.25,side*d.width*.34]} s={[d.length,.28,.2]} c="#596c72"/>}{d.type==='truss'&&Array.from({length:8},(_,i)=>{const x=-d.length/2+i*d.length/8;return <group key={i}><Beam a={[x,d.height,side*d.width/2]} b={[x+d.length/8,d.height+1.35,side*d.width/2]}/><Beam a={[x+d.length/8,d.height+1.35,side*d.width/2]} b={[x+d.length/8,d.height,side*d.width/2]}/></group>})}{d.type==='arch'&&Array.from({length:12},(_,i)=>{const pt=(j:number):Vec=>[-d.length/2+j*d.length/12,d.height-1.2+1.35*Math.sin(Math.PI*j/12),side*d.width/2];return <Beam key={i} a={pt(i)} b={pt(i+1)} th={.3}/>})}{d.rails&&<><Block p={[0,d.height+1,side*d.width/2]} s={[d.length,.12,.1]} c="#596c72"/>{Array.from({length:Math.ceil(d.length/2)+1},(_,i)=><Block key={i} p={[-d.length/2+Math.min(d.length,i*2),d.height+.5,side*d.width/2]} s={[.12,1,.12]} c="#596c72"/>)}</>}</group>)}
- {part(4)&&d.ramp&&[-1,1].map(side=><mesh key={side} scale={[Math.max(.001,factor(4)),1,1]} position={[side*(d.length/2+2),(.35+d.height)/2,0]} rotation={[0,0,-side*Math.atan2(d.height-.35,4)]}><boxGeometry args={[Math.hypot(4,d.height-.35),.17,d.width]}/><meshStandardMaterial color="#a8a39b"/></mesh>)}
- {run&&bridge?.traversable&&bridge.crossings.map(e=>{if(time<e.arrival||time>=e.end)return null;return <Person key={e.id} x={-d.length/2+(time-e.arrival)*1.2} y={d.height+.1} z={(e.id%2===0?-.27:.27)} i={e.id} moving phase={time}/>})}
+ {part(4)&&d.ramp&&[-1,1].map(side=><mesh key={side} scale={[Math.max(.001,factor(4)),1,1]} position={[side*(d.length/2+2),(.35+d.height+.11)/2,0]} rotation={[0,0,-side*Math.atan2(d.height+.11-.35,4)]}><boxGeometry args={[Math.hypot(4,d.height+.11-.35),.17,d.width]}/><meshStandardMaterial color="#a8a39b"/></mesh>)}
+ {run&&time<bridgePedestrianDuration(d)&&bridge?.crossings.map(e=>{const v=bridgePedestrianPose(d,time,e.id,bridge.traversable);return v?<Person key={e.id} x={v.x} y={v.y} z={v.z} i={e.id} moving={v.moving} detail={false} ambient phase={time} rotation={v.yaw}/>:null})}
  </>}
- {p.stage<5&&<Guide mission='bridge' index={guide} speaking={speaking} mouth={mouth}/>} {p.stage===4&&<ActiveCrew mission='bridge' step={buildStep} progress={progress}/>} {survey&&<FieldTool mission='bridge' survey={survey} onAim={onAim}/>}
+ {p.stage<5&&<Guide mission='bridge' index={guide} speaking={speaking} mouth={mouth}/>} {survey&&<FieldTool mission='bridge' survey={survey} onAim={onAim}/>}
  {p.stage===1&&p.surveyed&&<><Line a={[-6,1,3.4]} b={[6,1,3.4]} th={.12} c="#f6da66"/><group position={[0,2.2,3.4]}><Label text="12 m river width" size={[6,1.1]} bg="#a16a25"/></group><Block p={[5.8,1.25,4.4]} s={[.1,2.5,.1]} c="#e6d7a5"/><group position={[5.8,2.5,4.4]}><Label text="2 m flood mark" size={[4,1]} bg="#345e70"/></group></>}
  </group>
 }

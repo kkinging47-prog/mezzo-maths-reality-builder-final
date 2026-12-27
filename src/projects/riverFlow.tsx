@@ -1,0 +1,26 @@
+import {useEffect,useMemo,useRef} from 'react';
+import {useFrame} from '@react-three/fiber';
+import * as T from 'three';
+import {useVisualQuality} from '../vr/visualQuality';
+import {riverFlow,siteActorBudget} from './bridgeSiteLife';
+// Two animated procedural currents plus a single instanced trail mesh. No external textures or reflection render targets.
+export function FlowingRiver({flood}:{flood:boolean}){
+ const quality=useVisualQuality(),count=siteActorBudget(quality).foam,ref=useRef<T.InstancedMesh>(null),scratch=useMemo(()=>new T.Object3D(),[]);
+ const mat=useMemo(()=>new T.ShaderMaterial({uniforms:{uTime:{value:0},uFlood:{value:0}},vertexShader:`
+ varying vec2 vFlow;uniform float uTime;uniform float uFlood;
+ void main(){vec3 p=position;vFlow=p.xy;float s=mix(1.,1.65,uFlood);p.z+=.018*sin(p.y*2.1+uTime*3.*s)+.011*sin(p.x*3.8-p.y*1.1+uTime*2.1);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+ fragmentShader:`
+ varying vec2 vFlow;uniform float uTime;uniform float uFlood;
+ void main(){float x=vFlow.x,z=-vFlow.y-uTime*mix(1.65,3.1,uFlood);
+ float r1=sin(x*4.1+sin(z*1.15)*1.4+z*2.7),r2=sin(x*8.9-z*1.6+sin(z*.8+x*.4)*2.);
+ float rip=.5+.22*r1+.16*r2;float glint=smoothstep(.74,.99,rip);
+ float edge=smoothstep(4.65,5.98,abs(x));float foam=smoothstep(.9,1.,sin(z*5.1+x*3.5)) * edge;
+ vec3 deep=mix(vec3(.11,.31,.34),vec3(.24,.31,.30),uFlood),shallow=mix(vec3(.31,.55,.52),vec3(.43,.47,.36),uFlood);
+ vec3 c=mix(deep,shallow,edge*.58+rip*.27);c+=glint*vec3(.20,.25,.24)+foam*vec3(.22,.25,.21);
+ gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+ }`}),[]);
+ useEffect(()=>()=>mat.dispose(),[mat]);
+ useFrame(({clock})=>{const t=clock.elapsedTime;mat.uniforms.uTime.value=t;mat.uniforms.uFlood.value=flood?1:0;const m=ref.current;if(!m)return;for(let i=0;i<count;i++){const f=riverFlow(t,i,flood);scratch.position.set(f.x,f.y,f.z);scratch.rotation.set(0,Math.sin(f.z*.24+i)*.10,0);scratch.scale.set(f.width,.013,f.length);scratch.updateMatrix();m.setMatrixAt(i,scratch.matrix)}m.instanceMatrix.needsUpdate=true});
+ return <group><mesh position={[0,flood?1.98:.45,0]} rotation={[-Math.PI/2,0,0]} material={mat}><planeGeometry args={[12,54,18,56]}/></mesh><instancedMesh key={count} ref={ref} args={[undefined,undefined,count]} frustumCulled={false}><boxGeometry/><meshBasicMaterial color={flood?'#d5e3d5':'#cde1d7'} transparent opacity={.48} depthWrite={false}/></instancedMesh></group>
+}
