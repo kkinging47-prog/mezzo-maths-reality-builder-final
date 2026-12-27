@@ -4,8 +4,9 @@ import {RoundedBox} from '@react-three/drei';
 import * as THREE from 'three';
 import {SiteMaterials,useSurface,useBlockMaterial,Water,Rain,GroundCover,Contact} from './realism';
 import {Car} from './vehicles';
-import {TownGardens,ParkingMachines,ConstructionDust} from './GameTown';
+import {TownGardens,ParkingMachines,ConstructionDust,PlazaLife} from './GameTown';
 import {townColor} from './gameWorld';
+import {TownBuilding} from './townAssets';
 import {CommunityScene} from './communityScene';
 import {ParkingLife,BridgeLife} from './communityActors';
 import {FlowingRiver} from './riverFlow';
@@ -23,7 +24,7 @@ type Vec=[number,number,number];
 function Block({p,s,c,rotation=0}:{p:Vec;s:Vec;c:string;rotation?:number}){const {geometry,material}=useBlockMaterial(c,s);return <mesh position={p} rotation={[0,rotation,0]} scale={s} geometry={geometry} material={material} dispose={null}/>}
 function Line({a,b,th=.11,c='#e8e5d5'}:{a:Vec;b:Vec;th?:number;c?:string}){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz);if(!l)return null;return <mesh position={[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]} rotation={[0,Math.atan2(dx,dz),-Math.asin(dy/l)]}><boxGeometry args={[th,th,l]}/><meshStandardMaterial color={c}/></mesh>}
 function Beam({a,b,c='#49606b',th=.18}:{a:Vec;b:Vec;c?:string;th?:number}){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz);return <mesh position={[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]} rotation={[0,0,Math.atan2(dy,dx)]}><boxGeometry args={[l,th,th]}/><meshStandardMaterial color={c}/></mesh>}
-function House({x,z,w=9,h=3,d=4,color='#dfc396'}:{x:number;z:number;w?:number;h?:number;d?:number;color?:string}){const roof=useSurface("#8f4938",[w,.13,d]);return <group position={[x,0,z]}><RoundedBox position={[0,h/2,0]} args={[w,h,d]} radius={.13} smoothness={2}><meshStandardMaterial color={townColor(color)} roughness={.76}/></RoundedBox><Contact x={0} z={0} w={w+1} l={d+1}/>{[-1,1].map(side=><mesh key={side} position={[0,h+.43,side*d/4]} rotation={[side*Math.atan2(.85,d/2),0,0]}><boxGeometry args={[w+.35,.13,Math.hypot(d/2,.85)+.18]}/><meshStandardMaterial color={x%3===0?"#4286b7":"#d66a42"} map={roof} roughness={.9}/></mesh>)}{Array.from({length:Math.floor(w/2)},(_,i)=><group key={i}><Block p={[-w/2+1+i*2,h*.58,d/2+.02]} s={[.92,1,.07]} c="#527a8a"/><Block p={[-w/2+1+i*2,h*.58,d/2+.07]} s={[.05,1,.07]} c="#eee6d8"/></group>)}<Block p={[0,.8,d/2+.06]} s={[.7,1.6,.15]} c="#704c38"/><Block p={[0,2.05,d/2+.42]} s={[w,.13,.9]} c="#ddd1b9"/>{Array.from({length:Math.floor(w/3)+1},(_,i)=><Block key={"column"+i} p={[-w/2+i*3,.98,d/2+.75]} s={[.16,1.95,.16]} c="#e5d6ba"/>)}</group>}
+function House({x,z,w=9,h=3,d=4,color='#dfc396'}:{x:number;z:number;w?:number;h?:number;d?:number;color?:string}){return <TownBuilding spec={{x,z,w,h,d,color,roof:x%3===0?'#397eb1':'#d66a42',kind:w>15?'school':'home'}}/>}
 function Tree({x,z,scale=1}:{x:number;z:number;scale?:number}){return <group position={[x,0,z]} scale={scale}><mesh position={[0,1.3,0]}><cylinderGeometry args={[.12,.24,2.6,7]}/><meshStandardMaterial color="#84624e"/></mesh><mesh position={[0,3.15,0]}><icosahedronGeometry args={[1.55,2]}/><meshStandardMaterial color="#46a34b" roughness={1}/></mesh><mesh position={[.8,2.75,.25]}><icosahedronGeometry args={[1.05,1]}/><meshStandardMaterial color="#83c94a" roughness={1}/></mesh>{[-1,1].map((sign,i)=><mesh key={sign} position={[sign*.85,3.45,sign*.7]} scale={[1.1,.85,1.1]}><icosahedronGeometry args={[.94,1]}/><meshStandardMaterial color={i?'#4ba33f':'#6cc04c'} roughness={1}/></mesh>)}</group>}
 function FieldTool({mission,survey,onAim}:{mission:Mission;survey:SurveySession;onAim:(t:'start'|'end')=>void}){
  const m=instruments[mission][survey.index],a=m.start,b=m.end;const v=new THREE.Vector3(...b).sub(new THREE.Vector3(...a)),len=v.length();const center=new THREE.Vector3(...a).addScaledVector(v,.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.clone().normalize());
@@ -48,7 +49,7 @@ function Scene({p,time,loadCase='normal',customLoad,buildStep=4,progress=1,surve
  const parking=useMemo(()=>isParking(d)?evaluateParking(d):null,[d]);
  const bridge=useMemo(()=>!isParking(d)?bridgeLoadScenario(d,loadCase,customLoad):null,[d,loadCase,customLoad]);
  if(plot){const m=parkingMetrics(d),slots=parkingSlots(d);return <group scale={.35}>
- <SiteDetail mission="parking"/><TownGardens mission="parking"/><CommunityScene/><ParkingLife timeline={communityTimeline} speaker={communitySpeaker}/>
+ <SiteDetail mission="parking"/><TownGardens mission="parking"/><PlazaLife mission="parking"/><CommunityScene/><ParkingLife timeline={communityTimeline} speaker={communitySpeaker}/>
  <Block p={[0,-.045,0]} s={[40,.14,25]} c={showPlan&&part(1)&&factor(1)>=1?'#59636a':'#b59a76'}/>{p.stage===4&&buildStep===1&&progress<1&&<Block p={[-20+20*progress,.03,0]} s={[Math.max(.04,40*progress),.10,25]} c="#59636a"/>}
  <Block p={[0,-.02,15.3]} s={[57,.16,5]} c="#41494e"/>
  <Block p={[0,.04,15.3]} s={[55,.022,.13]} c="#e6c979"/>
@@ -80,7 +81,7 @@ function Scene({p,time,loadCase='normal',customLoad,buildStep=4,progress=1,surve
  <House x={sign*30} z={-15} w={7} h={3} d={5} color="#c6b397"/><Tree x={sign*10} z={20}/><Tree x={sign*19} z={-20} scale={.85}/><Tree x={sign*35} z={19} scale={.8}/>
  </group></group>)}
  {[-1,1].flatMap(side=>Array.from({length:22},(_,i)=><mesh key={side+':'+i} position={[side*(6.05+Math.sin(i)*.22),.28,-25+i*2.4]} rotation={[.2,i,0]}><dodecahedronGeometry args={[.42+(i%3)*.12,0]}/><meshStandardMaterial color={i%2?'#8f9386':'#a59a82'} roughness={1}/></mesh>))}
- <TownGardens mission="bridge"/><FlowingRiver flood={flood} water={water}/><Rain active={flood}/><group position={[0,2,0]}><GroundCover bridge/></group>
+ <TownGardens mission="bridge"/><PlazaLife mission="bridge"/><FlowingRiver flood={flood} water={water}/><Rain active={flood}/><group position={[0,2,0]}><GroundCover bridge/></group>
  <ConstructionDust mission="bridge" progress={progress} active={p.stage===4&&buildStep===1&&progress<1}/><group position={[0,2,0]}><BridgeConstructionSite stage={p.stage} built={p.built} step={buildStep} progress={progress} d={d}/></group>
 
  {p.built&&[-1,1].map(side=><group key={side} position={[side*(d.length/2+4.4),bridgeBank,0]}>{[-1,1].map(z=><Block key={z} p={[0,.43,z*(d.width/2+.28)]} s={[.22,.86,.23]} c="#dbb34c"/>)}<group position={[0,1.45,side===1?-2.0:2.0]}><Label text={bridgeUses[d.purpose??'pedestrian'].label.toUpperCase()} size={[3.1,.6]} bg="#684d32"/></group></group>)}

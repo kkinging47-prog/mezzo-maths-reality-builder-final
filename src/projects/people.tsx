@@ -78,6 +78,33 @@ export function geometry(i:number,worker:boolean,detail:boolean,female=false){co
  if(detail&&!worker)for(const y of [3.1,3.8,4.5,5.1])ell(1,point(0,y,1.14),[.004,.004,.003],'#dfd4bd');
  const merged=mergeGeometries(gs,false)!;gs.forEach(p=>p.dispose());merged.computeBoundingSphere();cache.set(key,merged);return merged
 }
+// Original stylised figures: one skinned mesh, rounded silhouettes and visible uniform details.
+const townPeople=new Map<string,T.BufferGeometry>();
+const townPersonMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.73,metalness:0});
+export function stylizedGeometry(i:number,worker:boolean,detail:boolean,female=false){
+ const key=[i%12,worker,detail,female].join(':');const found=townPeople.get(key);if(found)return found;
+ const skin=['#805337','#ae7750','#c38b67','#623a29'][i%4],shirt=worker?'#f8b931':['#23a9ae','#3c8ddb','#f16e48','#b384e5','#f0d15d','#e9f2ea'][i%6],pants=worker?'#42546c':i%3===0?'#334c70':'#53637b',hair=['#27201d','#33271f','#1e1b1d','#3e2b26'][i%4],parts:T.BufferGeometry[]=[];
+ const u=detail?12:8,v=detail?9:6;
+ const add=(g:T.BufferGeometry,b:number,c:string)=>{if(!g.index){const ids=Array.from({length:g.attributes.position.count},(_,i)=>i);g.setIndex(ids)}attrs(g,()=>[b,b,1,0],()=>new T.Color(c));parts.push(g)};
+ const ell=(b:number,p:V,s:V,c:string)=>{const a=new T.SphereGeometry(1,u,v);a.scale(...s);a.translate(...p);add(a,b,c)};
+ const capsule=(b:number,a:V,z:V,r:number,c:string)=>{const p=vector(a),end=vector(z),dir=end.clone().sub(p),len=dir.length();const g=new T.CapsuleGeometry(r,Math.max(.01,len-r*2),detail?4:2,u);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));g.translate(...p.lerp(end,.5).toArray());add(g,b,c)};
+ const j=(i:number)=>joints[i].p;
+ // Seamless-looking overlapping rounded garment volumes anchored to the same IK skeleton.
+ ell(0,[0,.99,.015],[.22,.19,.145],pants);ell(1,[0,1.23,.02],[.245,.29,.16],shirt);ell(1,[0,1.37,.03],[.235,.15,.15],shirt);
+ ell(2,[0,1.54,0],[.095,.105,.09],skin);
+ ell(2,[0,1.68,.045],[.205,.224,.183],skin);ell(2,[0,1.78,-.004],[.206,.132,.177],hair);
+ // Sculpted nose, ears, large eyes, brows, smile and individually animated mouth.
+ for(const side of [-1,1]){ell(2,[side*.199,1.66,.035],[.039,.060,.037],skin);const eye=side<0?22:23;ell(eye,[side*.076,1.69,.200],[.043,.052,.022],'#fff5e2');ell(eye,[side*.076,1.69,.219],[.019,.026,.012],'#402b22');ell(eye,[side*.076-.007,1.702,.229],[.006,.008,.004],'#fff');ell(side<0?18:19,[side*.077,1.755,.198],[.047,.012,.014],hair);ell(side<0?14:15,[side*.076,1.724,.211],[.045,.010,.019],skin)}
+ ell(2,[0,1.644,.218],[.032,.040,.032],skin);ell(3,[0,1.575,.198],[.049,.017,.016],'#61352e');ell(3,[0,1.585,.207],[.034,.007,.010],'#f8dec4');
+ if(female&&!worker){ell(2,[0,1.81,-.13],[.136,.125,.126],hair);for(const s of [-1,1])ell(2,[s*.203,1.60,.060],[.013,.015,.012],'#f3c652')}
+ if(worker){const helmet=new T.SphereGeometry(1,u,6,0,Math.PI*2,0,Math.PI/2);helmet.scale(.238,.144,.23);helmet.translate(0,1.79,.02);add(helmet,2,'#ffc745');ell(2,[0,1.79,.044],[.245,.023,.26],'#f1ad22');ell(1,[0,1.29,.17],[.19,.16,.02],'#f6a332');for(const s of [-1,1])ell(1,[s*.11,1.30,.18],[.038,.14,.018],'#ffe8a2')}
+ else{for(const s of [-1,1])ell(1,[s*.057,1.40,.153],[.064,.042,.023],'#fff1d3');for(let k=0;k<3;k++)ell(1,[0,1.31-k*.064,.177],[.012,.012,.009],'#ead7b2');ell(1,[.115,1.22,.157],[.055,.055,.018],new T.Color(shirt).multiplyScalar(.78).getStyle())}
+ for(let side=0;side<2;side++){const arm=side===0?4:6,fore=arm+1,hand=side===0?16:17,leg=side===0?8:11,shin=leg+1,foot=leg+2;
+  capsule(arm,j(arm),j(fore),.091,shirt);capsule(fore,j(fore),j(hand),.068,skin);ell(hand,j(hand),[.075,.09,.064],skin);
+  capsule(leg,j(leg),j(shin),.103,pants);capsule(shin,j(shin),j(foot),.079,pants);const f=j(foot);ell(foot,[f[0],.087,f[2]+.075],[.091,.085,.168],'#26394a');ell(foot,[f[0],.029,f[2]+.075],[.095,.027,.171],'#f0e2bf');
+ }
+ const g=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());g.computeBoundingSphere();townPeople.set(key,g);return g
+}
 const rest=(a:number,b:number)=>vector(joints[b].p).sub(vector(joints[a].p)).normalize();
 const qx=new T.Vector3(1,0,0);
 const armRest=[rest(4,5),rest(6,7)],foreRest=[rest(5,16),rest(7,17)],legRest=[rest(8,9),rest(11,12)],shinRest=[rest(9,10),rest(12,13)];
@@ -114,9 +141,9 @@ export function poseCharacter(bs:T.Bone[],t:number,i:number,moving:boolean,talki
 export type CharacterActivity={moving:boolean;talking?:boolean;signal?:boolean;speaking?:boolean;time?:number;speed?:number};
 export function Person({x,y=0,z,i=0,moving=false,talking=false,worker=false,rotation=0,speaking=false,mouth=0,detail,phase,female=false,speed=1.2,activity,ambient=false}:{x:number;y?:number;z:number;i?:number;moving?:boolean;talking?:boolean;worker?:boolean;rotation?:number;speaking?:boolean;mouth?:number;detail?:boolean;phase?:number;female?:boolean;speed?:number;activity?:(t:number)=>CharacterActivity;ambient?:boolean}){
  const quality=useVisualQuality(),high=detail??quality!=='performance';
- const model=useMemo(()=>{const bs=skeleton();const mesh=new T.SkinnedMesh(geometry(i,worker,high,female),characterMaterial(high));mesh.add(bs[0]);mesh.bind(new T.Skeleton(bs));mesh.frustumCulled=false;return {mesh,bs}},[i,worker,high,female]);
+ const model=useMemo(()=>{const bs=skeleton();const mesh=new T.SkinnedMesh(stylizedGeometry(i,worker,high,female),townPersonMaterial);mesh.add(bs[0]);mesh.bind(new T.Skeleton(bs));mesh.frustumCulled=false;return {mesh,bs}},[i,worker,high,female]);
  useEffect(()=>()=>model.mesh.skeleton.dispose(),[model]);const r=useRef<T.Group>(null),smoothMouth=useRef(0),smoothLook=useRef(0),world=useMemo(()=>new T.Vector3(),[]),lastPose=useRef(-1);
- useFrame(({clock,camera},delta)=>{const raw=phase===undefined?clock.elapsedTime:phase;if(ambient){if(raw-lastPose.current<(quality==='performance'?1/12:1/20)&&raw>=lastPose.current)return;lastPose.current=raw}const a=activity?.(raw),t=a?.time??raw,move=a?.moving??moving,talk=a?.talking??talking,voice=a?.speaking??speaking;let look=Math.sin(t*.65+i)*.065;if(talk&&r.current&&!ambient){r.current.getWorldPosition(world);world.subVectors(camera.position,world);const yaw=Math.atan2(world.x,world.z)-r.current.rotation.y;look=T.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.65,.65)}smoothMouth.current=T.MathUtils.damp(smoothMouth.current,voice?(a?.speaking?.62:mouth):0,13,Math.min(delta,.1));smoothLook.current=T.MathUtils.damp(smoothLook.current,look,8,Math.min(delta,.1));poseCharacter(model.bs,t,i,move,talk,worker,voice,smoothMouth.current,smoothLook.current,a?.speed??speed,a?.signal);model.bs[2].scale.setScalar(1.13)});
+ useFrame(({clock,camera},delta)=>{const raw=phase===undefined?clock.elapsedTime:phase;if(ambient){if(raw-lastPose.current<(quality==='performance'?1/12:1/20)&&raw>=lastPose.current)return;lastPose.current=raw}const a=activity?.(raw),t=a?.time??raw,move=a?.moving??moving,talk=a?.talking??talking,voice=a?.speaking??speaking;let look=Math.sin(t*.65+i)*.065;if(talk&&r.current&&!ambient){r.current.getWorldPosition(world);world.subVectors(camera.position,world);const yaw=Math.atan2(world.x,world.z)-r.current.rotation.y;look=T.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.65,.65)}smoothMouth.current=T.MathUtils.damp(smoothMouth.current,voice?(a?.speaking?.62:mouth):0,13,Math.min(delta,.1));smoothLook.current=T.MathUtils.damp(smoothLook.current,look,8,Math.min(delta,.1));poseCharacter(model.bs,t,i,move,talk,worker,voice,smoothMouth.current,smoothLook.current,a?.speed??speed,a?.signal);model.bs[2].scale.setScalar(1.02)});
  return <group ref={r} position={[x,y,z]} rotation={[0,moving?Math.PI/2:rotation,0]} scale={[(female?.91:1)+((i%3)-1)*.045,(female?.89:.94)+(i%5)*.025,1+((i%3)-1)*.035]}><Contact x={0} z={0} y={.012} w={.43} l={.44}/><primitive object={model.mesh} dispose={null}/></group>
 }
 export {skeleton as characterSkeleton};

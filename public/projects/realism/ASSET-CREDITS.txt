@@ -25,3 +25,5 @@ V14 Footbridge site: original Mezzo procedural river shader and instanced flow t
 V16: original procedural load-dependent deck deformation, segmented member fracture, debris and water splash, and synthesized Web Audio structural Foley. No external assets or paid services; deflection is visually exaggerated and not an engineering prediction.
 
 V18 Living Worlds: original procedural Mezzo town gardens, landscaping, rounded school/community architecture, construction machinery styling, material palette and effects. No purchased or externally downloaded V18 assets. Existing credited CC0 character assets retained.
+
+V19: original Mezzo stylised game buildings, gable roofs, shop and school details, rounded skeletal character meshes, vehicle geometry refinements, animated civic fountain and river highlights. Existing credited motion data retained. Models generated locally and batched with mobile detail tiers; no purchased asset, external API or copied game artwork.

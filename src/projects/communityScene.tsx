@@ -3,6 +3,7 @@ import * as T from 'three';
 import {Label} from '../vr/PhoneViewer';
 import {useSurface} from './realism';
 import {townColor} from './gameWorld';
+import {TownBuildings,type BuildingSpec} from './townAssets';
 type V=[number,number,number];
 type Piece={p:V;s:V;c:string;r?:number};
 const pieces:Piece[]=[];
@@ -30,13 +31,8 @@ for(const sign of [-1,1]){
  for(let i=0;i<7;i++)box([sign*29,.093,-3.8+i*1.2],[2.1,.02,.45],'#e5decc');
  for(const x of [25,44,57])for(const z of [-6.3,6.3]){box([sign*x,2,z],[.14,4,.14],'#6b7777');box([sign*x,3.98,z-Math.sign(z)*.42],[.55,.12,.8],'#e1e4d9')}
 }
-function house(x:number,z:number,w:number,h:number,d:number,color:string,roof:string,front:number){
- box([x,h/2,z],[w,h,d],color);
- for(const side of [-1,1])box([x,h+.40,z+side*d/4],[w+.55,.18,Math.hypot(d/2,.8)+.25],roof,side*Math.atan2(.8,d/2));
- const f=z+front*(d/2+.08);box([x,.95,f],[.92,1.9,.13],'#765444');
- for(const dx of [-w*.31,w*.31]){box([x+dx,h*.58,f],[1.32,1.03,.15],'#e9d9bc');box([x+dx,h*.58,f+front*.09],[1.12,.83,.06],'#476778');box([x+dx,h*.58,f+front*.14],[.055,.83,.025],'#d7cbb5')}
- box([x,.065,f+front*.7],[w+.4,.13,1.5],concrete);
-}
+const buildings:BuildingSpec[]=[];
+function house(x:number,z:number,w:number,h:number,d:number,color:string,roof:string,front:number){buildings.push({x,z,w,h,d,color,roof,front,kind:z===8.4?'shop':'home'});}
 for(const side of [-1,1]){
  for(const [i,x] of [26,46,56].entries()){
   house(side*x,-11,7,3.1+(i%2)*.7,6,['#d4b58c','#dfd1b1','#b7b99f'][i],['#8d5440','#777f82','#a56b48'][i],1);
@@ -45,7 +41,7 @@ for(const side of [-1,1]){
  house(side*48,8.4,7.2,2.8,4.3,'#e3ca98','#a16b45',-1);
  house(side*57,8.4,7.2,3.0,4.3,'#c3d4be','#787b7b',-1);
  // Roadside awnings and shopfronts
- box([side*48,2.2,5.8],[7.6,.13,1.5],'#b14d37');box([side*57,2.2,5.8],[7.6,.13,1.5],'#3f847b');
+
 }
 for(const [i,x] of [-18,-8,3,14].entries())house(x,25,8,3.5,6,['#d2c5a9','#b4c5bc','#e2c3a2','#cabc98'][i],'#8a6760',-1);
 // The rear neighbourhood road completes the circuit behind the market.
@@ -82,7 +78,7 @@ for(const [i,x] of [-18,-8,8,18,48,57].entries()){
 
 // Instanced geometry: hundreds of architectural details with one mesh draw.
 export function CommunityScene(){const ref=useRef<T.InstancedMesh>(null);const asphalt=useSurface('#41494e',[79,.1,5]);useLayoutEffect(()=>{const m=ref.current;if(!m)return;const o=new T.Object3D();pieces.forEach((b,i)=>{o.position.set(...b.p);o.scale.set(...b.s);o.rotation.set(b.r??0,0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,new T.Color(townColor(b.c)))});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()},[]);
- return <group><mesh position={[0,.077,34]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[79,4.9]}/><meshStandardMaterial map={asphalt} color="#62717a" roughness={.95}/></mesh><instancedMesh ref={ref} args={[undefined,undefined,pieces.length]}><boxGeometry/><meshStandardMaterial color="white" roughness={.88}/></instancedMesh>
+ return <group><TownBuildings specs={buildings}/><mesh position={[0,.077,34]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[79,4.9]}/><meshStandardMaterial map={asphalt} color="#62717a" roughness={.95}/></mesh><instancedMesh ref={ref} args={[undefined,undefined,pieces.length]}><boxGeometry/><meshStandardMaterial color="white" roughness={.88}/></instancedMesh>
  {[-1,1].map(s=><group key={s} position={[s*20.5,3,0]} rotation={[0,s===1?-Math.PI/2:Math.PI/2,0]}><Label text={s===1?'EXIT → COMMUNITY ROAD':'SCHOOL ENTRANCE'} size={[7,.56]} bg="#25465a"/></group>)}
  <group position={[48,2.65,5.65]} rotation={[0,Math.PI,0]}><Label text="COMMUNITY MARKET" size={[6,.45]} bg="#7e4634"/></group><group position={[57,2.65,5.65]} rotation={[0,Math.PI,0]}><Label text="PROVISION SHOP" size={[5,.45]} bg="#32675c"/></group>
  <group position={[-27,2.1,11.1]}><Label text="PARENT DROP-OFF" size={[4,.55]} bg="#30596a"/></group><group position={[-22.2,2.84,8.55]} rotation={[0,Math.PI,0]}><Label text="SECURITY" size={[1.75,.38]} bg="#30596a"/></group>

@@ -13,10 +13,10 @@ export function FlowingRiver({flood,water=flood?1.98:.5}:{flood:boolean;water?:n
  varying vec2 vFlow;uniform float uTime;uniform float uFlood;
  void main(){float x=vFlow.x,z=-vFlow.y-uTime*mix(1.65,3.1,uFlood);
  float r1=sin(x*4.1+sin(z*1.15)*1.4+z*2.7),r2=sin(x*8.9-z*1.6+sin(z*.8+x*.4)*2.);
- float rip=.5+.22*r1+.16*r2;float glint=smoothstep(.74,.99,rip);
+ float rip=.5+.22*r1+.16*r2;float glint=smoothstep(.68,.96,rip);float ribbon=smoothstep(.94,1.,sin(z*2.5+sin(x*3.)*1.6))*smoothstep(.10,.88,sin(x*1.45+z*.25));
  float edge=smoothstep(4.65,5.98,abs(x));float foam=smoothstep(.9,1.,sin(z*5.1+x*3.5)) * edge;
  vec3 deep=mix(vec3(.025,.29,.48),vec3(.24,.31,.30),uFlood),shallow=mix(vec3(.12,.67,.69),vec3(.43,.47,.36),uFlood);
- vec3 c=mix(deep,shallow,edge*.58+rip*.27);c+=glint*vec3(.20,.25,.24)+foam*vec3(.22,.25,.21);
+ vec3 c=mix(deep,shallow,edge*.58+rip*.27);c+=glint*vec3(.18,.29,.32)+foam*vec3(.25,.30,.30)+ribbon*vec3(.10,.20,.22);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`}),[]);
