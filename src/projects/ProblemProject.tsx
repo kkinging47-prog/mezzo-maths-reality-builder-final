@@ -109,7 +109,10 @@ function ProjectSession({mission,cloud,picker}:{mission:Mission;cloud?:{member:M
  {name:'Crossing deck',position:p.built&&p.passed?[0,(d as any).height*.52+.8,0]:[-4.5,1.1,2.5],target:[4,1.3,0],detail:'Inspect deck, rails and crossing conditions from a safe viewpoint.'},
  {name:'Community B approach',position:[6.8,.9,1.7],target:[0,1.1,0],detail:'Inspect the second bank and access route.'}
  ];
- const shots=park?[{...views[0],name:'Morning arrival',detail:'The school compound has only a limited area for vehicles.'},{...views[1],name:'The bottleneck',detail:'Cars and pedestrians compete for space at the entrance.'},{...views[2],name:'Your assignment',detail:'Survey the site and design a safe, efficient parking layout.'}]:[{...views[0],name:'Two communities',detail:'A stream separates families from schools and markets.'},{...views[2],name:'The flood risk',detail:'During heavy rain, the water rises and crossing is unsafe.'},{...views[1],name:'Your assignment',detail:'Measure the stream and design an accessible crossing.'}];
+ const guideX=park?-16+guide*3:-9.5+guide*1.7,guideZ=park?9.5:2.5;
+ const guideShot:{name:string;position:[number,number,number];target:[number,number,number];detail:string}={name:'Meet '+guideInfo.name,position:[guideX+.9,park?1.8:2.05,guideZ+3.2],target:[guideX,park?1.15:1.4,guideZ],detail:guideInfo.lines[0]};
+ if(p.stage<5)views.push(guideShot);
+ const shots=park?[{...views[0],name:'Morning arrival',detail:'The school compound has only a limited area for vehicles.'},{...views[1],name:'The bottleneck',detail:'Cars and pedestrians compete for space at the entrance.'},guideShot]:[{...views[0],name:'Two communities',detail:'A stream separates families from schools and markets.'},{...views[2],name:'The flood risk',detail:'During heavy rain, the water rises and crossing is unsafe.'},guideShot];
  useEffect(()=>{if(cinema===null)return;const t=window.setTimeout(()=>setCinema(v=>v===null||v===2?null:v+1),4500);return()=>clearTimeout(t)},[cinema]);
  const startCinema=()=>{if(running||animation)return;setTour(false);setShow3D(true);setCinema(0)};
  const view=cinema!==null?shots[cinema]:tour?{...route[routeStep],detail:"First-person route · "+(routeStep+1)+" of "+route.length}:views[station%views.length];

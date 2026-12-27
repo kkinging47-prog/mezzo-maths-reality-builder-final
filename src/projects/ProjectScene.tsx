@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {RoundedBox} from '@react-three/drei';
 import * as THREE from 'three';
@@ -26,9 +26,8 @@ function FieldTool({mission,survey,onAim}:{mission:Mission;survey:SurveySession;
  {mission==='bridge'&&survey.index===1&&<group position={[a[0]+.25,1,a[2]]}><Block p={[0,0,0]} s={[.14,2.1,.1]} c="#f1e8c7"/>{Array.from({length:11},(_,i)=><Block key={i} p={[0,-1+i*.2,.06]} s={[i%5===0?.24:.12,.025,.025]} c="#35393b"/>)}</group>}
  </group>
 }
-function GuidePortrait({mission,index}:{mission:Mission;index:number}){const [map,setMap]=useState<THREE.Texture|null>(null);useEffect(()=>{let alive=true;const tex=new THREE.TextureLoader().load('/projects/realism/'+mission+'-'+index+'.webp',t=>{if(alive){t.colorSpace=THREE.SRGBColorSpace;setMap(t)}},undefined,()=>{});return()=>{alive=false;tex.dispose();setMap(null)}},[mission,index]);return map?<sprite position={[0,.65,0]} scale={[1.1,1.1,1]}><spriteMaterial map={map} depthWrite={false} toneMapped={false}/></sprite>:null}
 function Guide({mission,index,speaking,mouth=0}:{mission:Mission;index:number;speaking:boolean;mouth?:number}){const parking=mission==='parking',person=guides[mission][index];const x=parking?-16+index*3:-9.5+index*1.7,z=parking?9.5:2.5;
- return <group><Person x={x} z={z} y={parking?.1:.35} i={index+1} talking speaking={speaking} mouth={mouth} rotation={parking?.3:-.6}/><group position={[x,parking?2.15:2.5,z]}><GuidePortrait mission={mission} index={index}/><Label text={person.name+' · '+person.role} size={[3.8,.62]} bg={speaking?'#08785e':'#214d57'}/></group></group>}
+ return <group><Person x={x} z={z} y={parking?.1:.35} i={parking?index+1:index+5} female={index===0} worker={!parking&&index===1} talking speaking={speaking} mouth={mouth} rotation={parking?.3:-.6}/><group position={[x,parking?2.15:2.5,z]}><Label text={person.name+' · '+person.role} size={[3.8,.62]} bg={speaking?'#08785e':'#214d57'}/></group></group>}
 function ActiveCrew({mission,step,progress}:{mission:Mission;step:number;progress:number}){if(progress>=1)return null;const parking=mission==='parking';return <group>{[0,1].map(i=><Person key={i} i={i} x={parking?-16+progress*31+i*1.5:-7+progress*13+i} y={parking?.08:.36} z={parking?step===3?-10:2+i*.9:2.7+i*.9} worker rotation={Math.PI/2}/>)}
  <group position={[parking?-15+progress*30:-6+progress*12,parking?.7:1,parking?3:3.5]}><Block p={[0,0,0]} s={parking?[1.5,.9,1.3]:[1.1,.8,1.1]} c="#d6a63a"/><Block p={[0,.65,0]} s={[.8,.5,.7]} c="#344c55"/>{[-1,1].map(side=><mesh key={side} position={[side*.6,-.42,0]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.38,.38,.23,10]}/><meshStandardMaterial color="#303738"/></mesh>)}</group></group>}
 function WalkingVisitor({x,z,y=0,distance=2,i=0}:{x:number;z:number;y?:number;distance?:number;i?:number}){const ref=useRef<THREE.Group>(null);useFrame(({clock})=>{if(!ref.current)return;const t=clock.elapsedTime*.42+i*1.3;ref.current.position.set(x+Math.sin(t)*distance,y,z);ref.current.rotation.y=Math.cos(t)>=0?0:Math.PI});return <group ref={ref}><Person x={0} z={0} i={i} moving/></group>}

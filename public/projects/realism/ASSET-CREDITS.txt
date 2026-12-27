@@ -1,6 +1,6 @@
-Character head surface: MakeHuman hm08 base mesh, CC0 1.0 Universal.
+Character surfaces: MakeHuman hm08 base mesh and helper-tights fitted-clothing proxy, CC0 1.0 Universal.
 Original copyright holders (2020): Data Collection AB, Joel Palmius, Jonas Hauquier.
 Source: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
-License: https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
-Adaptation: cropped head/neck surface, simplified mesh, original Mezzo clothing and skeletal animation.
-No third-party character textures, animation clips, or proprietary assets were incorporated.
+Asset license: https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
+Adaptation: exposed head and hands only; full fitted garment, shoe surfaces, vertex-coloured fabric, original protective helmets and accessories. Converted into compact, weighted game meshes with two levels of detail and original 22-joint skeletal animation and expressions.
+No unclothed torso geometry, proprietary textures, or external animation service is shipped.
