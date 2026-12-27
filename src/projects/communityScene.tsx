@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef} from 'react';
 import * as T from 'three';
 import {Label} from '../vr/PhoneViewer';
 import {useSurface} from './realism';
+import {townColor} from './gameWorld';
 type V=[number,number,number];
 type Piece={p:V;s:V;c:string;r?:number};
 const pieces:Piece[]=[];
@@ -80,8 +81,8 @@ for(const [i,x] of [-18,-8,8,18,48,57].entries()){
 }
 
 // Instanced geometry: hundreds of architectural details with one mesh draw.
-export function CommunityScene(){const ref=useRef<T.InstancedMesh>(null);const asphalt=useSurface('#41494e',[79,.1,5]);useLayoutEffect(()=>{const m=ref.current;if(!m)return;const o=new T.Object3D();pieces.forEach((b,i)=>{o.position.set(...b.p);o.scale.set(...b.s);o.rotation.set(b.r??0,0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,new T.Color(b.c))});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()},[]);
- return <group><mesh position={[0,.077,34]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[79,4.9]}/><meshStandardMaterial map={asphalt} color="#a5a5a5" roughness={.95}/></mesh><instancedMesh ref={ref} args={[undefined,undefined,pieces.length]}><boxGeometry/><meshStandardMaterial color="white" roughness={.88}/></instancedMesh>
+export function CommunityScene(){const ref=useRef<T.InstancedMesh>(null);const asphalt=useSurface('#41494e',[79,.1,5]);useLayoutEffect(()=>{const m=ref.current;if(!m)return;const o=new T.Object3D();pieces.forEach((b,i)=>{o.position.set(...b.p);o.scale.set(...b.s);o.rotation.set(b.r??0,0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,new T.Color(townColor(b.c)))});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()},[]);
+ return <group><mesh position={[0,.077,34]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[79,4.9]}/><meshStandardMaterial map={asphalt} color="#62717a" roughness={.95}/></mesh><instancedMesh ref={ref} args={[undefined,undefined,pieces.length]}><boxGeometry/><meshStandardMaterial color="white" roughness={.88}/></instancedMesh>
  {[-1,1].map(s=><group key={s} position={[s*20.5,3,0]} rotation={[0,s===1?-Math.PI/2:Math.PI/2,0]}><Label text={s===1?'EXIT → COMMUNITY ROAD':'SCHOOL ENTRANCE'} size={[7,.56]} bg="#25465a"/></group>)}
  <group position={[48,2.65,5.65]} rotation={[0,Math.PI,0]}><Label text="COMMUNITY MARKET" size={[6,.45]} bg="#7e4634"/></group><group position={[57,2.65,5.65]} rotation={[0,Math.PI,0]}><Label text="PROVISION SHOP" size={[5,.45]} bg="#32675c"/></group>
  <group position={[-27,2.1,11.1]}><Label text="PARENT DROP-OFF" size={[4,.55]} bg="#30596a"/></group><group position={[-22.2,2.84,8.55]} rotation={[0,Math.PI,0]}><Label text="SECURITY" size={[1.75,.38]} bg="#30596a"/></group>

@@ -35,3 +35,14 @@
 .project-load-hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 12px;margin:8px 0;background:#e6f4ef;border:1px solid #b5d9ca;color:#174e42;border-radius:8px;font-size:14px}.project-load-hud.failed{background:#aa2924;color:#fff;border-color:#7b211b}.project-load-hud span{font-size:13px}.project-callout select{display:block;width:100%;min-height:42px;font:inherit;margin:5px 0 8px;border:1px solid #afc8d1;border-radius:7px;background:white;color:#18364a;padding:6px}.project-callout button+button{margin-left:6px}
 
 .project-custom-load>strong{display:block;margin-bottom:8px;font-size:17px}.project-load-controls{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}.project-load-controls label{font-size:14px;font-weight:700;min-width:0}.project-load-controls select{margin:4px 0 7px}.project-custom-summary{display:grid;gap:4px;padding:9px;background:#fff;border:1px solid #c9dfe0;border-radius:7px;margin:4px 0 8px}.project-custom-summary span,.project-custom-summary small{font-size:13px}.project-custom-summary strong{font-size:20px;color:#16566a}.project-custom-load .project-main{margin:7px 0}.project-custom-load .project-feedback{font-weight:650}
+
+/* V18: original Mezzo town style, unobstructed live world with separate task panel. */
+.project-session .project-world{background:#f9fbf1;border:1px solid #d6e4cb;box-shadow:0 4px 12px #173d2920}
+.project-session .project-topbar{background:linear-gradient(105deg,#145c5a,#1e7770)}
+.project-session .project-display-actions .town-view[aria-pressed=true]{background:#277b53;color:#fff;border-color:#277b53}
+.project-session .project-main{background:#197b55;border-radius:10px;box-shadow:0 3px 0 #10593b}
+.project-session .project-viewport{background:#85c66b;border:1px solid #b3d09c}
+.project-session .phone-vr-compact{background:#e8f1df}
+.project-session .phone-vr-actions{max-height:65px;overflow:auto}
+.town-camera-hint{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);background:#173d43d9;color:white;white-space:nowrap;font-size:12px;font-weight:600;border-radius:14px;padding:5px 10px;pointer-events:none;max-width:96%;overflow:hidden;text-overflow:ellipsis}
+.town-fallback{position:absolute;top:6px;left:6px;right:6px;background:#fff7d9ee;border:1px solid #d6b76a;color:#5a431b;padding:6px 9px;border-radius:7px;z-index:2;font-size:13px}

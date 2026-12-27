@@ -5,14 +5,14 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {useVisualQuality} from '../vr/visualQuality';
 import {Label} from '../vr/PhoneViewer';
 import {Person} from './people';
-import {Car} from './vehicles';
+import {Car,WheelMotion} from './vehicles';
 import {Contact,useSurface} from './realism';
 import {siteActorBudget,siteMachinePose} from './bridgeSiteLife';
 import type {BridgeDesign} from './simulation';
 type V=[number,number,number];
 type Piece={p:V;s:V;c:string;rotation?:V};
 const meshMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.74,metalness:.12});
-const gold='#d9a32c',dark='#454c4c',glass='#426573';
+const gold='#f7b628',dark='#454c4c',glass='#426573';
 const boxGeo=new T.BoxGeometry(),cylinderGeo=new T.CylinderGeometry(1,1,1,10),heapGeo=new T.IcosahedronGeometry(1,2);
 function Batch({pieces,geo=boxGeo}:{pieces:Piece[];geo?:T.BufferGeometry}){const r=useRef<T.InstancedMesh>(null);useLayoutEffect(()=>{const m=r.current;if(!m)return;const o=new T.Object3D();pieces.forEach((p,i)=>{o.position.set(...p.p);o.scale.set(...p.s);o.rotation.set(...(p.rotation??[0,0,0]));o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,new T.Color(p.c))});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()},[pieces]);return <instancedMesh key={pieces.length} ref={r} args={[geo,undefined,pieces.length]}><meshStandardMaterial color="white" roughness={.89}/></instancedMesh>}
 function Box({p,s,c,r=[0,0,0]}:{p:V;s:V;c:string;r?:V}){return <mesh geometry={boxGeo} position={p} scale={s} rotation={r}><meshStandardMaterial color={c} roughness={.77}/></mesh>}
@@ -23,17 +23,17 @@ export function constructionTruckGeometry(kind:'cargo'|'chassis'|'tipper'){
  function shape(g:T.BufferGeometry,p:V,c:string,rz=0){g.rotateZ(rz);g.translate(...p);for(const a of Object.keys(g.attributes))if(a!=='position'&&a!=='normal')g.deleteAttribute(a);const col=new T.Color(c),arr=new Float32Array(g.attributes.position.count*3);for(let i=0;i<arr.length;i+=3)arr.set([col.r,col.g,col.b],i);g.setAttribute('color',new T.BufferAttribute(arr,3));parts.push(g)}
  const b=(p:V,s:V,c:string)=>shape(new T.BoxGeometry(...s),p,c);
  if(kind!=='tipper'){
- b([0,.65,0],[2.05,.35,6.3],dark);b([0,1.65,2.14],[2.22,1.9,2.02],kind==='cargo'?'#416b76':'#d7aa39');b([0,2.82,2.05],[2.25,.16,2.04],kind==='cargo'?'#355864':'#a9782a');
+ b([0,.65,0],[2.05,.35,6.3],dark);b([0,1.65,2.14],[2.22,1.9,2.02],kind==='cargo'?'#2689bb':'#f6bd35');b([0,2.82,2.05],[2.25,.16,2.04],kind==='cargo'?'#355864':'#a9782a');
  b([0,2.15,3.17],[1.85,.68,.07],glass);b([0,1.13,3.2],[1.60,.42,.10],dark);for(const side of [-1,1]){b([side*1.12,2.17,2],[.07,.65,1.17],glass);b([side*1.26,2.2,2.77],[.23,.31,.15],dark);b([side*.79,1.01,3.23],[.35,.23,.07],'#f2e9ca');b([side*.79,.75,-3.18],[.31,.16,.06],'#a32c25');b([side*.91,.86,1.19],[.35,.12,.52],'#657276');
  for(const z of [2.20,-1.23,-2.33]){shape(new T.CylinderGeometry(.51,.51,.34,14),[side*1.02,.54,z],'#262a2b',Math.PI/2);shape(new T.CylinderGeometry(.29,.29,.05,12),[side*1.22,.54,z],'#b0b5b4',Math.PI/2)}
  }b([0,.72,3.24],[2.27,.20,.18],'#696b67');b([0,.69,-3.12],[2.27,.20,.19],'#666963')
  }
- if(kind==='cargo'){b([0,1.73,-1.18],[2.35,2.02,3.88],'#9c9a89');b([0,2.83,-1.18],[2.43,.13,3.97],'#c0c0ac');for(const side of [-1,1])for(let j=0;j<7;j++)b([side*1.19,1.73,-2.85+j*.54],[.07,1.92,.065],'#777e76');b([0,1.75,-3.14],[.10,1.9,.07],'#666d66')}
+ if(kind==='cargo'){b([0,1.73,-1.18],[2.35,2.02,3.88],'#e5d9ba');b([0,2.83,-1.18],[2.43,.13,3.97],'#c0c0ac');for(const side of [-1,1])for(let j=0;j<7;j++)b([side*1.19,1.73,-2.85+j*.54],[.07,1.92,.065],'#777e76');b([0,1.75,-3.14],[.10,1.9,.07],'#666d66')}
  if(kind==='tipper'){b([0,.08,1.85],[2.34,.18,3.85],'#ba8540');for(const side of [-1,1]){b([side*1.12,.57,1.85],[.14,.92,3.85],'#c58b3c');for(let j=0;j<5;j++)b([side*1.22,.58,.3+j*.77],[.08,.92,.11],'#925c26')}b([0,.57,3.76],[2.34,.95,.16],'#ac7132');b([0,.57,-.02],[2.34,.95,.16],'#ac7132');b([0,.45,1.85],[2.07,.57,3.45],'#b5a17b')}
  const merged=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());truckCache.set(kind,merged);return merged
 }
-export function CargoTruck(){const geo=useMemo(()=>constructionTruckGeometry('cargo'),[]);return <><Contact x={0} z={0} w={2.6} l={6.4} y={.035}/><mesh geometry={geo} material={meshMat} dispose={null}/></>}
-function DumpTruck({step,progress,working}:{step:number;progress:number;working:boolean}){const chassis=useMemo(()=>constructionTruckGeometry('chassis'),[]),bed=useMemo(()=>constructionTruckGeometry('tipper'),[]),pose=siteMachinePose(step,progress);return <group position={[working?pose.truckX:-25,.35,6.6]} rotation={[0,Math.PI/2,0]}><Contact x={0} z={0} w={2.6} l={6.3}/><mesh geometry={chassis} material={meshMat} dispose={null}/><group position={[0,.87,-3.0]} rotation={[working?-pose.dump:0,0,0]}><mesh geometry={bed} material={meshMat} dispose={null}/></group></group>}
+export function CargoTruck(){const geo=useMemo(()=>constructionTruckGeometry('cargo'),[]);return <><Contact x={0} z={0} w={2.6} l={6.4} y={.035}/><WheelMotion truck/><mesh geometry={geo} material={meshMat} dispose={null}/></>}
+function DumpTruck({step,progress,working}:{step:number;progress:number;working:boolean}){const chassis=useMemo(()=>constructionTruckGeometry('chassis'),[]),bed=useMemo(()=>constructionTruckGeometry('tipper'),[]),pose=siteMachinePose(step,progress);return <group position={[working?pose.truckX:-25,.35,6.6]} rotation={[0,Math.PI/2,0]}><Contact x={0} z={0} w={2.6} l={6.3}/><WheelMotion truck/><mesh geometry={chassis} material={meshMat} dispose={null}/><group position={[0,.87,-3.0]} rotation={[working?-pose.dump:0,0,0]}><mesh geometry={bed} material={meshMat} dispose={null}/></group></group>}
 function Excavator({step,progress,working}:{step:number;progress:number;working:boolean}){const q=siteMachinePose(step,progress),r=useRef<T.Group>(null);useFrame(({clock})=>{if(r.current)r.current.rotation.y=working?q.excavatorYaw:Math.sin(clock.elapsedTime*.6)*.07});return <group position={[13,.35,-5.2]} rotation={[0,Math.PI/2,0]}><Contact x={0} z={0} w={3.1} l={4}/>{[-1,1].map(s=><group key={s}><Box p={[s*1.1,.36,0]} s={[.70,.65,3.3]} c="#303735"/>{[-1.2,-.6,0,.6,1.2].map(z=><mesh key={z} position={[s*1.08,.37,z]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.26,.26,.75,10]}/><meshStandardMaterial color="#67706a"/></mesh>)}</group>)}<group ref={r}><Box p={[0,.88,0]} s={[2.4,.45,2.65]} c={gold}/><Box p={[-.51,1.66,.05]} s={[1.14,1.4,1.45]} c={gold}/><Box p={[-.51,1.89,.8]} s={[.92,.67,.065]} c={glass}/><Box p={[-1.1,1.88,.05]} s={[.065,.7,1.13]} c={glass}/><Box p={[.6,1.35,-.58]} s={[.9,.84,1.18]} c={gold}/>
  <group position={[.35,1.15,.85]} rotation={[working?q.boom:-.40,0,0]}><Box p={[0,0,1.35]} s={[.42,.44,2.7]} c={gold}/><Box p={[.27,-.10,1.30]} s={[.13,.13,1.9]} c="#888d87"/><group position={[0,0,2.7]} rotation={[working?q.arm:.6,0,0]}><Box p={[0,0,1.02]} s={[.33,.35,2.04]} c={gold}/><group position={[0,0,2.03]} rotation={[.8,0,0]}><Box p={[0,-.29,.25]} s={[1.0,.60,.78]} c="#6a6250"/>{[-.37,0,.37].map(x=><Box key={x} p={[x,-.52,.70]} s={[.16,.20,.34]} c="#847b66"/>)}</group></group></group></group></group>}
 function Crane({step,progress,working,d}:{step:number;progress:number;working:boolean;d:BridgeDesign}){const q=siteMachinePose(step,progress),turret=useRef<T.Group>(null);const struts=useMemo(()=>{const a:Piece[]=[];for(let y=.8;y<6.8;y+=1.0){for(const x of [-.4,.4])for(const z of [-.4,.4])a.push({p:[x,y,z],s:[.10,1.05,.10],c:gold});for(const z of [-.4,.4]){a.push({p:[0,y,z],s:[1.25,.085,.085],c:gold,rotation:[0,0,.78]});a.push({p:[0,y,z],s:[1.25,.085,.085],c:gold,rotation:[0,0,-.78]})}}return a},[]);

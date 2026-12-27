@@ -1,13 +1,14 @@
 import {createContext,useContext,useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
+import {townColor} from './gameWorld';
 const photographic=['asphalt','earth','grass','concrete'];
 type Kind='asphalt'|'earth'|'grass'|'concrete'|'roof'|'timber'|'water';
 const kinds:Kind[]=['asphalt','earth','grass','concrete','roof','timber','water'];
 const rand=(seed:number)=>()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
 function texture(kind:Kind){
- const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d')!;const r=rand(kinds.indexOf(kind)+33);ctx.fillStyle='#dedbd4';ctx.fillRect(0,0,128,128);
- for(let i=0;i<6500;i++){const n=kind==='asphalt'?125+Math.floor(r()*125):150+Math.floor(r()*100);ctx.fillStyle='rgba('+n+','+n+','+n+','+(.15+r()*.38)+')';const size=kind==='grass'?1+r()*3:1+r()*1.5;ctx.fillRect(r()*128,r()*128,size,size)}
+ const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d')!;const r=rand(kinds.indexOf(kind)+33);ctx.fillStyle='#f5f2e9';ctx.fillRect(0,0,128,128);
+ for(let i=0;i<1400;i++){const n=kind==='asphalt'?125+Math.floor(r()*125):150+Math.floor(r()*100);ctx.fillStyle='rgba('+n+','+n+','+n+','+(.04+r()*.12)+')';const size=kind==='grass'?1+r()*3:1+r()*1.5;ctx.fillRect(r()*128,r()*128,size,size)}
  if(kind==='roof'){for(let i=0;i<128;i+=8){ctx.fillStyle='#8b8b8b';ctx.fillRect(i,0,1,128);ctx.fillStyle='#f4f4f4';ctx.fillRect(i+1,0,1,128)}}
  if(kind==='timber'){for(let i=0;i<65;i++){ctx.strokeStyle='rgba(84,68,54,'+(.05+r()*.18)+')';ctx.beginPath();const y=r()*128;ctx.moveTo(0,y);ctx.bezierCurveTo(35,y+r()*5,70,y-r()*4,128,y);ctx.stroke()}}
  if(kind==='concrete'){ctx.strokeStyle='#a9a7a1';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(0,64);ctx.lineTo(128,64);ctx.moveTo(64,0);ctx.lineTo(64,128);ctx.stroke()}
@@ -18,13 +19,13 @@ type SiteResource={textures:Partial<Record<Kind,THREE.Texture>>;materials:Map<st
 const Materials=createContext<SiteResource|null>(null);
 export function SiteMaterials({children}:{children:React.ReactNode}){
  const resources=useMemo(()=>({textures:Object.fromEntries(kinds.map(k=>[k,texture(k)])) as unknown as Record<Kind,THREE.Texture>,materials:new Map<string,THREE.MeshStandardMaterial>(),box:new THREE.BoxGeometry(1,1,1)}),[]);
- useEffect(()=>{let active=true;for(const kind of photographic as Kind[]){const img=new Image();img.onload=()=>{if(!active)return;const t=resources.textures[kind];t.image=img;t.repeat.set(kind==='concrete'?4:12,kind==='concrete'?4:12);t.needsUpdate=true};img.src='/projects/realism/'+kind+'.webp'}return()=>{active=false;Object.values(resources.textures).forEach(t=>t.dispose());resources.materials.forEach(m=>m.dispose());resources.box.dispose()}},[resources]);
+ useEffect(()=>()=>{Object.values(resources.textures).forEach(t=>t.dispose());resources.materials.forEach(m=>m.dispose());resources.box.dispose()},[resources]);
  return <Materials.Provider value={resources}>{children}</Materials.Provider>
 }
 function surfaceKind(c:string,s:number[]){let kind:Kind|undefined;
  if(['#95a779','#83a269'].includes(c))kind='grass';else if(['#59636a','#41494e','#424b52','#687178'].includes(c))kind='asphalt';else if(['#b59a76','#b49b75','#bd986c'].includes(c))kind='earth';else if(['#d8bd8f','#9c9e9d','#a8a39b','#dfc396','#e7d7b4','#d9b786','#d8bd8f'].includes(c))kind='concrete';else if(['#99734e','#b3a28a'].includes(c))kind='timber';else if(c==='#8f4938')kind='roof';else if(['#518998','#5b9aaf'].includes(c))kind='water';return s[0]>.5&&s[2]>.15?kind:undefined}
 export function useSurface(c:string,s:number[]){const resources=useContext(Materials);const k=surfaceKind(c,s);return k?resources?.textures[k]:undefined}
-export function useBlockMaterial(c:string,s:number[]){const resources=useContext(Materials)!;const kind=surfaceKind(c,s),key=c+':'+(kind??'solid');let material=resources.materials.get(key);if(!material){const color=new THREE.Color(c);if(kind&&photographic.includes(kind))color.lerp(new THREE.Color('#ffffff'),.78);material=new THREE.MeshStandardMaterial({color,map:kind?resources.textures[kind]:null,roughness:.88});resources.materials.set(key,material)}return {geometry:resources.box,material}}
+export function useBlockMaterial(c:string,s:number[]){const resources=useContext(Materials)!;const kind=surfaceKind(c,s),key=c+':'+(kind??'solid');let material=resources.materials.get(key);if(!material){const color=new THREE.Color(townColor(c));material=new THREE.MeshStandardMaterial({color,map:kind?resources.textures[kind]:null,roughness:.72});resources.materials.set(key,material)}return {geometry:resources.box,material}}
 export function GroundCover({bridge=false}:{bridge?:boolean}){
  const ref=useRef<THREE.InstancedMesh>(null);const count=bridge?230:180;useEffect(()=>{if(!ref.current)return;const o=new THREE.Object3D(),r=rand(bridge?782:112);for(let i=0;i<count;i++){const sign=r()>.5?1:-1;const x=bridge?sign*(8.5+r()*26.5):sign*(21+r()*8);const z=bridge?(r()<.5?-1:1)*(11.5+r()*12):(r()-.5)*39;o.position.set(x,bridge?.33:0,z);o.rotation.set(0,r()*Math.PI,0);o.scale.set(.13+r()*.18,.19+r()*.43,.13+r()*.18);o.updateMatrix();ref.current.setMatrixAt(i,o.matrix);ref.current.setColorAt(i,new THREE.Color().setHSL(.23+r()*.09,.25+r()*.4,.24+r()*.2))}ref.current.instanceMatrix.needsUpdate=true;if(ref.current.instanceColor)ref.current.instanceColor.needsUpdate=true;},[bridge,count]);
  return <instancedMesh ref={ref} args={[undefined,undefined,count]}><coneGeometry args={[1,1,4]}/><meshStandardMaterial color="#ffffff" roughness={1}/></instancedMesh>

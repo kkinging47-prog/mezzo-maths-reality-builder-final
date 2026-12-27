@@ -1,12 +1,13 @@
-import {useMemo} from 'react';
+import {useMemo,useRef} from 'react';
+import {useFrame} from '@react-three/fiber';
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {Contact} from './realism';
-const colors=['#35546e','#d8e1e6','#a63c32','#c4a26b','#53695c','#7e858b'];
+const colors=['#278cda','#f2f0df','#e74836','#f4bc38','#3fb78c','#986dd1'];
 const cache=new Map<string,{body:T.BufferGeometry;trim:T.BufferGeometry;glass:T.BufferGeometry}>();
-const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.3,metalness:.38,side:T.DoubleSide});
+const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.16,side:T.DoubleSide});
 const trimMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.66});
-const glassMat=new T.MeshStandardMaterial({color:'#263f4d',roughness:.13,metalness:.45,side:T.DoubleSide});
+const glassMat=new T.MeshStandardMaterial({color:'#417b9a',roughness:.13,metalness:.45,side:T.DoubleSide});
 // Cross sections are width, base and shoulder/roof height along length; connected with smooth normals.
 function loft(rows:number[][]){const pos:number[]=[],ind:number[]=[];for(const [z,w,low,high] of rows){for(const [x,y] of [[-w,low],[-w,high-.12],[-w*.8,high],[w*.8,high],[w,high-.12],[w,low]])pos.push(x,y,z)}
  for(let i=0;i<rows.length-1;i++)for(let j=0;j<6;j++){const a=i*6+j,b=i*6+(j+1)%6,c=b+6,d=a+6;ind.push(a,b,d,b,c,d)}
@@ -26,7 +27,12 @@ export function model(i:number){const key=String(i%12);if(cache.has(key))return 
  box([.79,.18,.065],[0,.55,2.08],'#22272b');for(let j=0;j<4;j++)box([.77,.014,.07],[0,.5+j*.045,2.117],'#707678');box([.48,.13,.04],[0,.44,-2.08],'#e7e1cf');
  const res={body:mergeGeometries(body)!,trim:mergeGeometries(trim)!,glass};body.forEach(g=>g.dispose());trim.forEach(g=>g.dispose());cache.set(key,res);return res}
 const assessedLight=new T.BoxGeometry(.30,.13,.06),brakeGlow=new T.MeshBasicMaterial({color:"#ff3926"}),indicatorGlow=new T.MeshBasicMaterial({color:"#ffb52e"});
-export function Car({x,z,angle=0,i=0,braking=false,signalling=false}:{x:number;z:number;angle?:number;i?:number;braking?:boolean;signalling?:boolean}){const m=useMemo(()=>model(i),[i]);return <group position={[x,0,z]} rotation={[0,angle*Math.PI/180,0]}><Contact x={0} z={0} w={1.95} l={4.2} y={.15}/><mesh geometry={m.body} material={metal} dispose={null}/><mesh geometry={m.trim} material={trimMat} dispose={null}/><mesh geometry={m.glass} material={glassMat} dispose={null}/>{braking&&[-1,1].map(s=><mesh key={s} geometry={assessedLight} material={brakeGlow} position={[s*.53,.72,-2.10]}/>)}{signalling&&<mesh geometry={assessedLight} material={indicatorGlow} position={[.55,.9,-2.1]}/>}</group>}
+// One instanced wheel-marker draw per vehicle: spin follows actual travelled world distance.
+const wheelMark=new T.BoxGeometry(.024,.045,.32);
+export function WheelMotion({truck=false}:{truck?:boolean}){const ref=useRef<T.InstancedMesh>(null);const last=useRef<T.Vector3|null>(null),angle=useRef(0);const temp=useMemo(()=>({p:new T.Vector3(),scale:new T.Vector3(),o:new T.Object3D()}),[]);const zs=truck?[2.2,-1.23,-2.33]:[-1.27,1.27];
+ useFrame(()=>{const m=ref.current;if(!m)return;m.getWorldPosition(temp.p);m.getWorldScale(temp.scale);if(last.current){const dist=temp.p.distanceTo(last.current)/Math.max(.01,temp.scale.x);if(dist<2)angle.current=(angle.current+dist/(truck?.51:.38))%(Math.PI*2);else angle.current=0}else last.current=new T.Vector3();last.current.copy(temp.p);let i=0;for(const side of [-1,1])for(const z of zs){temp.o.position.set(side*(truck?1.26:1.032),truck?.54:.39,z);temp.o.rotation.set(angle.current,0,0);temp.o.scale.setScalar(truck?1.25:1);temp.o.updateMatrix();m.setMatrixAt(i++,temp.o.matrix)}m.instanceMatrix.needsUpdate=true});
+ return <instancedMesh ref={ref} args={[wheelMark,undefined,zs.length*2]} frustumCulled={false}><meshStandardMaterial color="#424b55" roughness={.45}/></instancedMesh>}
+export function Car({x,z,angle=0,i=0,braking=false,signalling=false}:{x:number;z:number;angle?:number;i?:number;braking?:boolean;signalling?:boolean}){const m=useMemo(()=>model(i),[i]);return <group position={[x,0,z]} rotation={[0,angle*Math.PI/180,0]}><Contact x={0} z={0} w={1.95} l={4.2} y={.15}/><WheelMotion/><mesh geometry={m.body} material={metal} dispose={null}/><mesh geometry={m.trim} material={trimMat} dispose={null}/><mesh geometry={m.glass} material={glassMat} dispose={null}/>{braking&&[-1,1].map(s=><mesh key={s} geometry={assessedLight} material={brakeGlow} position={[s*.53,.72,-2.10]}/>)}{signalling&&<mesh geometry={assessedLight} material={indicatorGlow} position={[.55,.9,-2.1]}/>}</group>}
 
 export type StreetVehicle='taxi'|'trotro'|'bus'|'private';
 const streetModels=new Map<StreetVehicle,T.BufferGeometry>();

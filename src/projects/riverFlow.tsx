@@ -15,12 +15,12 @@ export function FlowingRiver({flood,water=flood?1.98:.5}:{flood:boolean;water?:n
  float r1=sin(x*4.1+sin(z*1.15)*1.4+z*2.7),r2=sin(x*8.9-z*1.6+sin(z*.8+x*.4)*2.);
  float rip=.5+.22*r1+.16*r2;float glint=smoothstep(.74,.99,rip);
  float edge=smoothstep(4.65,5.98,abs(x));float foam=smoothstep(.9,1.,sin(z*5.1+x*3.5)) * edge;
- vec3 deep=mix(vec3(.11,.31,.34),vec3(.24,.31,.30),uFlood),shallow=mix(vec3(.31,.55,.52),vec3(.43,.47,.36),uFlood);
+ vec3 deep=mix(vec3(.025,.29,.48),vec3(.24,.31,.30),uFlood),shallow=mix(vec3(.12,.67,.69),vec3(.43,.47,.36),uFlood);
  vec3 c=mix(deep,shallow,edge*.58+rip*.27);c+=glint*vec3(.20,.25,.24)+foam*vec3(.22,.25,.21);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`}),[]);
  useEffect(()=>()=>mat.dispose(),[mat]);
  useFrame(({clock})=>{const t=clock.elapsedTime;mat.uniforms.uTime.value=t;mat.uniforms.uFlood.value=flood?1:0;const m=ref.current;if(!m)return;for(let i=0;i<count;i++){const f=riverFlow(t,i,flood);scratch.position.set(f.x*(1+Math.max(0,(water-.75)/1.25)/3),water+.027+Math.sin(f.z*.74+t*2+i)*.012,f.z);scratch.rotation.set(0,Math.sin(f.z*.24+i)*.10,0);scratch.scale.set(f.width,.013,f.length);scratch.updateMatrix();m.setMatrixAt(i,scratch.matrix)}m.instanceMatrix.needsUpdate=true});
- return <group><mesh position={[0,water,0]} scale={[1+Math.max(0,(water-.75)/1.25)/3,1,1]} rotation={[-Math.PI/2,0,0]} material={mat}><planeGeometry args={[12,54,18,56]}/></mesh><instancedMesh key={count} ref={ref} args={[undefined,undefined,count]} frustumCulled={false}><boxGeometry/><meshBasicMaterial color={flood?'#d5e3d5':'#cde1d7'} transparent opacity={.48} depthWrite={false}/></instancedMesh></group>
+ return <group><mesh position={[0,water,0]} scale={[1+Math.max(0,(water-.75)/1.25)/3,1,1]} rotation={[-Math.PI/2,0,0]} material={mat}><planeGeometry args={[12,54,quality==='performance'?9:18,quality==='performance'?28:56]}/></mesh><instancedMesh key={count} ref={ref} args={[undefined,undefined,count]} frustumCulled={false}><boxGeometry/><meshBasicMaterial color={flood?'#d5e3d5':'#cde1d7'} transparent opacity={.48} depthWrite={false}/></instancedMesh></group>
 }

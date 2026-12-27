@@ -23,3 +23,5 @@ V13: original Mezzo low-poly Ghana-inspired market stalls, produce boxes, school
 V14 Footbridge site: original Mezzo procedural river shader and instanced flow traces, six-wheel cargo/tipper lorries, excavator and crane, low-poly construction materials and bank-road choreography. Vehicle trials are fictional classroom load projections, not engineering certification. Existing freely licensed character models and motion data retained. No paid assets or online services.
 
 V16: original procedural load-dependent deck deformation, segmented member fracture, debris and water splash, and synthesized Web Audio structural Foley. No external assets or paid services; deflection is visually exaggerated and not an engineering prediction.
+
+V18 Living Worlds: original procedural Mezzo town gardens, landscaping, rounded school/community architecture, construction machinery styling, material palette and effects. No purchased or externally downloaded V18 assets. Existing credited CC0 character assets retained.
