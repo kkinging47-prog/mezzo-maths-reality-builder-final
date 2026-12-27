@@ -2,5 +2,12 @@ Character surfaces: MakeHuman hm08 base mesh and helper-tights fitted-clothing p
 Original copyright holders (2020): Data Collection AB, Joel Palmius, Jonas Hauquier.
 Source: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
 Asset license: https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
-Adaptation: exposed head and hands only; full fitted garment, shoe surfaces, vertex-coloured fabric, original protective helmets and accessories. Converted into compact, weighted game meshes with two levels of detail and original 22-joint skeletal animation and expressions.
+Adaptation: exposed head and hands only; full fitted garment, shoe surfaces, vertex-coloured fabric, original protective helmets and accessories. Converted into compact, weighted game meshes with two levels of detail and original 26-joint skeletal animation and expressions.
 No unclothed torso geometry, proprietary textures, or external animation service is shipped.
+
+Additional CC0 anatomical mask samples: MPFB2 mpfb_face.jpg, mpfb_lips.jpg, mpfb_eyelids.jpg, mpfb_ears.jpg, mpfb_fingernails.jpg. Mapped to the original hm08 UVs and quantised to vertex masks.
+Asset source: https://github.com/makehumancommunity/mpfb2/tree/master/src/mpfb/data/textures
+Asset license: https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md
+Original Mezzo runtime-generated albedo, normal and roughness atlases model skin pores, woven cloth, leather and hair; these are procedural, not photographic scans. No external texture request is required.
+Additional CC0 facial shape deltas: MakeHuman african-male-young, african-female-young and african-male-old macrodetail targets. Localised head adaptation; rigid translation removed and eye area preserved.
+Source: https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails
