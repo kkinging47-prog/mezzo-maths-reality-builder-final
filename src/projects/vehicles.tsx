@@ -25,4 +25,27 @@ export function model(i:number){const key=String(i%12);if(cache.has(key))return 
  box([.31,.15,.08],[s*.55,.71,2.045],'#f8f2d5');box([.32,.14,.08],[s*.53,.72,-2.045],'#a31420');box([.23,.12,.2],[s*.925,1.08,.66],c,body);box([.035,.045,.22],[s*.917,.94,-.22],'#293840')}
  box([.79,.18,.065],[0,.55,2.08],'#22272b');for(let j=0;j<4;j++)box([.77,.014,.07],[0,.5+j*.045,2.117],'#707678');box([.48,.13,.04],[0,.44,-2.08],'#e7e1cf');
  const res={body:mergeGeometries(body)!,trim:mergeGeometries(trim)!,glass};body.forEach(g=>g.dispose());trim.forEach(g=>g.dispose());cache.set(key,res);return res}
-export function Car({x,z,angle=0,i=0}:{x:number;z:number;angle?:number;i?:number}){const m=useMemo(()=>model(i),[i]);return <group position={[x,0,z]} rotation={[0,angle*Math.PI/180,0]}><Contact x={0} z={0} w={1.95} l={4.2} y={.15}/><mesh geometry={m.body} material={metal} dispose={null}/><mesh geometry={m.trim} material={trimMat} dispose={null}/><mesh geometry={m.glass} material={glassMat} dispose={null}/></group>}
+const assessedLight=new T.BoxGeometry(.30,.13,.06),brakeGlow=new T.MeshBasicMaterial({color:"#ff3926"}),indicatorGlow=new T.MeshBasicMaterial({color:"#ffb52e"});
+export function Car({x,z,angle=0,i=0,braking=false,signalling=false}:{x:number;z:number;angle?:number;i?:number;braking?:boolean;signalling?:boolean}){const m=useMemo(()=>model(i),[i]);return <group position={[x,0,z]} rotation={[0,angle*Math.PI/180,0]}><Contact x={0} z={0} w={1.95} l={4.2} y={.15}/><mesh geometry={m.body} material={metal} dispose={null}/><mesh geometry={m.trim} material={trimMat} dispose={null}/><mesh geometry={m.glass} material={glassMat} dispose={null}/>{braking&&[-1,1].map(s=><mesh key={s} geometry={assessedLight} material={brakeGlow} position={[s*.53,.72,-2.10]}/>)}{signalling&&<mesh geometry={assessedLight} material={indicatorGlow} position={[.55,.9,-2.1]}/>}</group>}
+
+export type StreetVehicle='taxi'|'trotro'|'bus'|'private';
+const streetModels=new Map<StreetVehicle,T.BufferGeometry>();
+export function streetBody(kind:StreetVehicle){
+ const old=streetModels.get(kind);if(old)return old;
+ const large=kind==='bus',len=large?6.4:kind==='trotro'?4.7:4.1,w=large?1.12:.94,h=large?2.65:kind==='trotro'?2.3:1.55,shade=large?'#e0b13e':kind==='trotro'?'#d9d2be':'#be7b38',parts:T.BufferGeometry[]=[];
+ const add=(g:T.BufferGeometry,p:number[],color:string,rot=0)=>{g.rotateZ(rot);g.translate(p[0],p[1],p[2]);for(const a of Object.keys(g.attributes))if(!['position','normal'].includes(a))g.deleteAttribute(a);const c=new T.Color(color),arr=new Float32Array(g.attributes.position.count*3);for(let i=0;i<arr.length;i+=3)arr.set([c.r,c.g,c.b],i);g.setAttribute('color',new T.BufferAttribute(arr,3));parts.push(g)};
+ const box=(s:number[],p:number[],c:string)=>add(new T.BoxGeometry(...s as [number,number,number]),p,c);
+ if(kind==='bus'||kind==='trotro'){
+ add(loft([[-len/2,w*.86,.47,h-.18],[-len/2+.32,w,.4,h], [len/2-.42,w,.4,h],[len/2,w*.81,.48,h-.36]]),[0,0,0],shade);
+ for(const side of [-1,1]){
+  box([.055,.24,len-.4],[side*w,.9,0],large?'#274f53':'#2e6f75');
+  const n=large?5:3;for(let j=0;j<n;j++)box([.052,.61,(len-1)/n-.10],[side*w, h-.62,-(len-1)/2+(j+.5)*(len-1)/n],'#325165');
+  box([.065,.78,.48],[side*(w+.02),1.1,len*.29],'#45616a');
+ }
+ box([w*1.62,.72,.065],[0,h-.65,len/2-.045],'#294857');box([w*1.45,.55,.065],[0,h-.66,-len/2-.04],'#294857');
+ box([w*1.7,.18,.13],[0,.52,len/2],'#313b3e');box([w*1.7,.18,.13],[0,.52,-len/2],'#313b3e');
+ for(const side of [-1,1])for(const z of [-len*.31,len*.31]){add(new T.CylinderGeometry(.40,.40,.25,12),[side*w,.41,z],'#25292c',Math.PI/2);add(new T.CylinderGeometry(.24,.24,.025,10),[side*(w+.14),.41,z],'#afb6b7',Math.PI/2)}
+ }else{box([.8,.23,.40],[0,1.72,0],kind==='taxi'?'#edb647':'#39454b');if(kind==='taxi'){box([.64,.07,.42],[0,1.87,0],'#fff1c4');for(const side of [-1,1]){box([.035,.26,.82],[side*.887,.81,.65],'#d78d35');box([.035,.25,.82],[side*.887,.8,-.88],'#d78d35')}}}
+ const merged=mergeGeometries(parts)!;parts.forEach(g=>g.dispose());streetModels.set(kind,merged);return merged
+}
+export function StreetVehicleBody({kind}:{kind:StreetVehicle}){const model=useMemo(()=>streetBody(kind),[kind]);return <>{kind==='taxi'||kind==='private'?<Car x={0} z={0} i={kind==='taxi'?3:0}/>:<Contact x={0} z={0} w={2.3} l={kind==='bus'?6.4:4.7} y={.12}/>}<mesh geometry={model} material={metal} dispose={null}/></>}

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import {SiteMaterials,useSurface,useBlockMaterial,Water,Rain,GroundCover,Contact} from './realism';
 import {Car} from './vehicles';
 import {CommunityScene} from './communityScene';
-import {communityVehiclePosition} from './community';
+import {ParkingLife,BridgeLife} from './communityActors';
+import {communityVehiclePosition,communityVehicleLights} from './community';
 import {SiteDetail} from './siteDetail';
 import {Person} from './people';
 import {Label} from '../vr/PhoneViewer';
@@ -33,19 +34,19 @@ function Guide({mission,index,speaking,mouth=0}:{mission:Mission;index:number;sp
 function ActiveCrew({mission,step,progress}:{mission:Mission;step:number;progress:number}){if(progress>=1)return null;const parking=mission==='parking';return <group>{[0,1].map(i=><Person key={i} i={i} x={parking?-16+progress*31+i*1.5:-7+progress*13+i} y={parking?.08:.36} z={parking?step===3?-10:2+i*.9:2.7+i*.9} worker rotation={Math.PI/2}/>)}
  <group position={[parking?-15+progress*30:-6+progress*12,parking?.7:1,parking?3:3.5]}><Block p={[0,0,0]} s={parking?[1.5,.9,1.3]:[1.1,.8,1.1]} c="#d6a63a"/><Block p={[0,.65,0]} s={[.8,.5,.7]} c="#344c55"/>{[-1,1].map(side=><mesh key={side} position={[side*.6,-.42,0]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.38,.38,.23,10]}/><meshStandardMaterial color="#303738"/></mesh>)}</group></group>}
 function WalkingVisitor({x,z,y=0,distance=2,i=0}:{x:number;z:number;y?:number;distance?:number;i?:number}){const ref=useRef<THREE.Group>(null);useFrame(({clock})=>{if(!ref.current)return;const t=clock.elapsedTime*.42+i*1.3;ref.current.position.set(x+Math.sin(t)*distance,y,z);const desired=Math.cos(t)>=0?0:Math.PI;ref.current.rotation.y+=Math.atan2(Math.sin(desired-ref.current.rotation.y),Math.cos(desired-ref.current.rotation.y))*.075});return <group ref={ref}><Person x={0} z={0} i={i} moving speed={Math.max(.35,distance*.36)}/></group>}
-type SceneProps={p:Progress;time:number;buildStep?:number;progress?:number;survey?:SurveySession|null;mission?:Mission;guide?:number;speaking?:boolean;mouth?:number;onAim?:(target:'start'|'end')=>void};
+type SceneProps={p:Progress;time:number;buildStep?:number;progress?:number;survey?:SurveySession|null;mission?:Mission;guide?:number;speaking?:boolean;mouth?:number;communitySpeaker?:number;communityTimeline?:number;onAim?:(target:'start'|'end')=>void};
 export function ProjectScene(props:SceneProps){return <SiteMaterials><Scene {...props}/></SiteMaterials>}
-function Scene({p,time,buildStep=4,progress=1,survey,mission='parking',guide=0,speaking=false,mouth=0,onAim=()=>{}}:SceneProps){
+function Scene({p,time,buildStep=4,progress=1,survey,mission='parking',guide=0,speaking=false,mouth=0,communitySpeaker=-1,communityTimeline,onAim=()=>{}}:SceneProps){
  const d=p.design,plot=isParking(d),showPlan=p.stage>=2,part=(n:number)=>p.stage!==4||buildStep>=n,run=p.built&&p.stage>=5;
  const factor=(step:number,i=0,count=1)=>p.stage===4&&buildStep===step?Math.max(.001,eased(reveal(progress,i,count))):1;
  const parking=useMemo(()=>isParking(d)?evaluateParking(d):null,[d]);
  const bridge=useMemo(()=>!isParking(d)?evaluateBridge(d):null,[d]);
  if(plot){const m=parkingMetrics(d),slots=parkingSlots(d);return <group scale={.35}>
- <SiteDetail mission="parking"/><CommunityScene/>
+ <SiteDetail mission="parking"/><CommunityScene/><ParkingLife timeline={communityTimeline} speaker={communitySpeaker}/>
  <Block p={[0,-.045,0]} s={[40,.14,25]} c={showPlan&&part(1)&&factor(1)>=1?'#59636a':'#b59a76'}/>{p.stage===4&&buildStep===1&&progress<1&&<Block p={[-20+20*progress,.03,0]} s={[Math.max(.04,40*progress),.10,25]} c="#59636a"/>}
  <Block p={[0,-.02,15.3]} s={[57,.16,5]} c="#41494e"/>
  <Block p={[0,.04,15.3]} s={[55,.022,.13]} c="#e6c979"/>
- <Block p={[0,.12,12.7]} s={[40,.25,.35]} c="#d8bd8f"/><Block p={[0,.12,-12.7]} s={[40,.25,.35]} c="#d8bd8f"/>
+ {[-1,1].map(side=><Block key={side} p={[side*10.75,.12,12.7]} s={[18.5,.25,.35]} c="#d8bd8f"/>)}<Block p={[0,.12,-12.7]} s={[40,.25,.35]} c="#d8bd8f"/>
 
  {Array.from({length:7},(_,i)=><Block key={i} p={[-11+i*.9,.15,12.3]} s={[.42,.026,2.3]} c="#f7f3e5"/>)}
  <group position={[-11,1.8,11.9]}><Label text="SCHOOL ZONE • SLOW" size={[3.4,.68]} bg="#f5c351" color="#26374b"/><Block p={[0,-.7,-.05]} s={[.12,1.5,.12]} c="#6d7575"/></group>
@@ -57,16 +58,16 @@ function Scene({p,time,buildStep=4,progress=1,survey,mission='parking',guide=0,s
  {part(2)&&slots.map((s,i)=><group key={i} scale={[1,1,factor(2,i,slots.length)]} position={[s.x,.13,s.z]} rotation={[0,s.angle*Math.PI/180,0]}><Block p={[0,0,0]} s={[s.width-.12,.035,4.8]} c={s.accessible?'#3278ad':'#687178'}/>{[-1,1].map(sign=><Block key={sign} p={[sign*(s.width-.08)/2,.035,0]} s={[.085,.035,5]} c="#f4efdc"/>)}</group>)}
  {Array.from({length:8},(_,i)=><Block key={i} p={[-17+i*5,.13,0]} s={[2.2,.025,.1]} c="#e9d77c"/>)}
  {d.gate&&part(4)&&<group scale={[1,Math.max(.001,factor(4)),1]}><Block p={[-20,.55,4.2]} s={[.6,1.1,.5]} c="#e6ad39"/><Block p={[-20,1.75,4.2]} s={[.14,2.35,.14]} c="#e3e5df"/><group position={[-16,2.4,3.7]}><Label text={'AVAILABLE '+Math.max(0,m.capacity-(run?(parking?.events.filter(e=>e.slot&&time>=e.end&&(e.leaveEnd===undefined||time<e.leaveEnd)).length??0):0))} size={[4,1]} bg="#184637"/></group></group>}
- {run&&parking?.events.map(e=>{const v=communityVehiclePosition(e,time,d);return v?<Car key={e.id} x={v.x} z={v.z} angle={v.rotation} i={e.id}/>:null})}
+ {run&&parking?.events.map(e=>{const v=communityVehiclePosition(e,time,d);return v?<Car key={e.id} x={v.x} z={v.z} angle={v.rotation} i={e.id} {...communityVehicleLights(e,time)}/>:null})}
  {part(3)&&d.walkway>=1.5&&[0,1,2].map(i=><WalkingVisitor key={i} x={-14+i*5} z={-12.5+d.walkway/2} y={.12} i={i}/>)}
  </>:<>{[[-9,1,43],[-6,-1,95],[-2,3,-15],[6,-2,67],[9,4,90],[14,-4,0],[-14,6,20]].map(([x,z,a],i)=><Car key={i} x={x} z={z} angle={a} i={i}/>)}{[0,1,2].map(i=><Person key={i} x={-3+i*2.5} z={5-i*1.5} i={i}/>)}</>}
- <WalkingVisitor x={42} z={-5.35} y={.13} distance={3} i={8}/><WalkingVisitor x={-42} z={5.35} y={.13} distance={3} i={9}/>
+
  {p.stage<5&&<Guide mission='parking' index={guide} speaking={speaking} mouth={mouth}/>} {p.stage===4&&<ActiveCrew mission='parking' step={buildStep} progress={progress}/>} {survey&&<FieldTool mission='parking' survey={survey} onAim={onAim}/>}
  {p.stage===1&&p.surveyed&&<><Line a={[-20,.2,12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><Line a={[20,.2,-12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><group position={[0,1.2,12.5]}><Label text="40 m" size={[4,1]} bg="#a36c24"/></group><group position={[20,1.2,0]} rotation={[0,-Math.PI/2,0]}><Label text="25 m" size={[4,1]} bg="#a36c24"/></group></>}
  </group>}
  const dm=bridgeMetrics(d),flood=run&&time>bridge!.duration*.35;
  return <group scale={.52}>
- <SiteDetail mission="bridge" storm={flood}/><Block p={[0,-1.04,0]} s={[44,1.8,29]} c="#b49b75"/>
+ <SiteDetail mission="bridge" storm={flood}/><BridgeLife speaker={communitySpeaker}/><Block p={[0,-1.04,0]} s={[44,1.8,29]} c="#b49b75"/>
  {[-1,1].map(sign=><group key={sign}><Block p={[sign*14,-.2,0]} s={[16,1,29]} c="#83a269"/><Block p={[sign*14,.35,0]} s={[16,.13,2.5]} c="#bd986c"/><House x={sign*13} z={-6} w={6} h={3} d={4}/><House x={sign*18} z={5} w={5} h={2.7} d={3.5} color="#d9b786"/><Tree x={sign*11} z={8}/><Tree x={sign*19} z={-12} scale={.85}/></group>)}
  {[-1,1].flatMap(side=>Array.from({length:12},(_,i)=><mesh key={side+':'+i} position={[side*(6.05+Math.sin(i)*.22),.28,-12+i*2.1]} rotation={[.2,i,0]}><dodecahedronGeometry args={[.42+(i%3)*.12,0]}/><meshStandardMaterial color={i%2?'#8f9386':'#a59a82'} roughness={1}/></mesh>))}
  <House x={-19} z={-13} w={6} h={2.7} color="#e5cf9a"/><House x={18} z={-13} w={6} h={2.7} color="#ba9a72"/>
