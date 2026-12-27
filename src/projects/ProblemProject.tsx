@@ -70,7 +70,7 @@ function ProjectSession({mission,cloud,picker}:{mission:Mission;cloud?:{member:M
 
  useEffect(()=>()=>{if(timerRef.current!==undefined)clearInterval(timerRef.current)},[]);
  useEffect(()=>{if(p.stage!==1)setSurvey(null)},[p.stage]);
- const duration=simulation.duration,canReplay=replayAvailable(p),qs=tasks(mission,p.stage,d),q=p.complete?undefined:qs[p.question];
+ const duration=simulation.duration+(park&&'departed' in simulation&&simulation.departed>0?7:0),canReplay=replayAvailable(p),qs=tasks(mission,p.stage,d),q=p.complete?undefined:qs[p.question];
  const [tour,setTour]=useState(false),[tourStep,setTourStep]=useState(0);const route=tourPoints(mission,p),routeStep=tourIndex(tourStep,route.length);
  const [control,setControl]=useState(0);const controlNames=Object.keys(d);const field=controlNames[control%controlNames.length] as keyof typeof allowed;
 
@@ -102,7 +102,8 @@ function ProjectSession({mission,cloud,picker}:{mission:Mission;cloud?:{member:M
  {name:'School entrance',position:[-7,.72,4.1],target:[0,.55,0],detail:'Look for conflicting arrivals and vehicle access.'},
  {name:'Pedestrian path',position:[2,.65,-3.65],target:[-3,.6,-3.5],detail:'Inspect the separated path beside the school.'},
  {name:'Parking bays',position:[5,.7,2.9],target:[0,.4,1],detail:'Compare bay width, aisle clearance and reserved parking.'},
- {name:'Exit and road',position:[7.5,.7,4.1],target:[1,.55,0],detail:'Observe departures and the entry/exit counter.'}
+ {name:'Exit and road',position:[7.6,.85,1.9],target:[14.5,.65,0],detail:'Follow vehicles through the exit into the community street.'},
+ {name:'Community street',position:[14.7,.85,-1.9],target:[20,.65,0],detail:'Observe the neighbourhood streets, shops and pedestrian paths.'}
  ]:[
  {name:'Aerial site plan',position:[14,10,17],target:[0,0,0],detail:'Survey the river and both communities.'},
  {name:'Community A approach',position:[-6.8,.9,1.7],target:[0,1.1,0],detail:'Inspect access from the first bank.'},

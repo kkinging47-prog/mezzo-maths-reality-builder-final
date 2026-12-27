@@ -4,6 +4,8 @@ import {RoundedBox} from '@react-three/drei';
 import * as THREE from 'three';
 import {SiteMaterials,useSurface,useBlockMaterial,Water,Rain,GroundCover,Contact} from './realism';
 import {Car} from './vehicles';
+import {CommunityScene} from './communityScene';
+import {communityVehiclePosition} from './community';
 import {SiteDetail} from './siteDetail';
 import {Person} from './people';
 import {Label} from '../vr/PhoneViewer';
@@ -39,25 +41,26 @@ function Scene({p,time,buildStep=4,progress=1,survey,mission='parking',guide=0,s
  const parking=useMemo(()=>isParking(d)?evaluateParking(d):null,[d]);
  const bridge=useMemo(()=>!isParking(d)?evaluateBridge(d):null,[d]);
  if(plot){const m=parkingMetrics(d),slots=parkingSlots(d);return <group scale={.35}>
- <SiteDetail mission="parking"/><Block p={[0,-.25,0]} s={[65,.45,46]} c="#95a779"/><GroundCover/>
+ <SiteDetail mission="parking"/><CommunityScene/>
  <Block p={[0,-.045,0]} s={[40,.14,25]} c={showPlan&&part(1)&&factor(1)>=1?'#59636a':'#b59a76'}/>{p.stage===4&&buildStep===1&&progress<1&&<Block p={[-20+20*progress,.03,0]} s={[Math.max(.04,40*progress),.10,25]} c="#59636a"/>}
  <Block p={[0,-.02,15.3]} s={[57,.16,5]} c="#41494e"/>
  <Block p={[0,.04,15.3]} s={[55,.022,.13]} c="#e6c979"/>
  <Block p={[0,.12,12.7]} s={[40,.25,.35]} c="#d8bd8f"/><Block p={[0,.12,-12.7]} s={[40,.25,.35]} c="#d8bd8f"/>
- {[-1,1].map(sign=><group key={sign}>{Array.from({length:8},(_,i)=><Block key={i} p={[sign*20.5,.65,-10+i*3]} s={[.19,1.3,.19]} c="#bcb6a9"/>)}<Block p={[sign*20.5,.8,0]} s={[.09,.07,22]} c="#718081"/><Block p={[sign*20.5,.4,0]} s={[.09,.07,22]} c="#718081"/></group>)}
+
  {Array.from({length:7},(_,i)=><Block key={i} p={[-11+i*.9,.15,12.3]} s={[.42,.026,2.3]} c="#f7f3e5"/>)}
  <group position={[-11,1.8,11.9]}><Label text="SCHOOL ZONE • SLOW" size={[3.4,.68]} bg="#f5c351" color="#26374b"/><Block p={[0,-.7,-.05]} s={[.12,1.5,.12]} c="#6d7575"/></group>
  <House x={4} z={-18} w={22} h={4} d={6}/><House x={-19} z={-18} w={9} h={3.5} d={5} color="#e7d7b4"/>
- {[-27,-23,23,27].map((x,i)=><Tree key={i} x={x} z={-9+i*5}/>)}
+ {[-29,-24,24,29].map((x,i)=><Tree key={i} x={x} z={i%2===0?-18:11} scale={.8}/>)}
  {[-18,0,18].map(x=><group key={x} position={[x,.15,-13.5]}><Block p={[0,2,0]} s={[.12,4,.12]} c="#73818a"/><Block p={[0,4,.35]} s={[.8,.14,.5]} c="#d9dfe2"/></group>)}
  <group position={[4,3,-14.85]}><Label text="MEZZO COMMUNITY SCHOOL" size={[11,1.05]} bg="#234a61"/></group>
  {showPlan?<>{part(3)&&<Block p={[-20+20*factor(3),.09,-12.5+d.walkway/2]} s={[40*factor(3),.14,d.walkway]} c="#d8bd8f"/>}{part(1)&&<Block p={[-20+20*factor(1),.04,0]} s={[40*factor(1),.03,d.aisle]} c="#424b52"/>}
  {part(2)&&slots.map((s,i)=><group key={i} scale={[1,1,factor(2,i,slots.length)]} position={[s.x,.13,s.z]} rotation={[0,s.angle*Math.PI/180,0]}><Block p={[0,0,0]} s={[s.width-.12,.035,4.8]} c={s.accessible?'#3278ad':'#687178'}/>{[-1,1].map(sign=><Block key={sign} p={[sign*(s.width-.08)/2,.035,0]} s={[.085,.035,5]} c="#f4efdc"/>)}</group>)}
  {Array.from({length:8},(_,i)=><Block key={i} p={[-17+i*5,.13,0]} s={[2.2,.025,.1]} c="#e9d77c"/>)}
- {d.gate&&part(4)&&<group scale={[1,Math.max(.001,factor(4)),1]}><Block p={[-19,.55,2.5]} s={[.6,1.1,.5]} c="#e6ad39"/><Block p={[-19,1.65,1.5]} s={[.14,.14,3.3]} c="#e3e5df"/><group position={[-16,2.4,3.7]}><Label text={'AVAILABLE '+Math.max(0,m.capacity-(run?(parking?.events.filter(e=>e.slot&&time>=e.end&&(e.leaveEnd===undefined||time<e.leaveEnd)).length??0):0))} size={[4,1]} bg="#184637"/></group></group>}
- {run&&parking?.events.map(e=>{const v=vehiclePosition(e,time,d);return v?<Car key={e.id} x={v.x} z={v.z} angle={v.rotation} i={e.id}/>:null})}
+ {d.gate&&part(4)&&<group scale={[1,Math.max(.001,factor(4)),1]}><Block p={[-20,.55,4.2]} s={[.6,1.1,.5]} c="#e6ad39"/><Block p={[-20,1.75,4.2]} s={[.14,2.35,.14]} c="#e3e5df"/><group position={[-16,2.4,3.7]}><Label text={'AVAILABLE '+Math.max(0,m.capacity-(run?(parking?.events.filter(e=>e.slot&&time>=e.end&&(e.leaveEnd===undefined||time<e.leaveEnd)).length??0):0))} size={[4,1]} bg="#184637"/></group></group>}
+ {run&&parking?.events.map(e=>{const v=communityVehiclePosition(e,time,d);return v?<Car key={e.id} x={v.x} z={v.z} angle={v.rotation} i={e.id}/>:null})}
  {part(3)&&d.walkway>=1.5&&[0,1,2].map(i=><WalkingVisitor key={i} x={-14+i*5} z={-12.5+d.walkway/2} y={.12} i={i}/>)}
  </>:<>{[[-9,1,43],[-6,-1,95],[-2,3,-15],[6,-2,67],[9,4,90],[14,-4,0],[-14,6,20]].map(([x,z,a],i)=><Car key={i} x={x} z={z} angle={a} i={i}/>)}{[0,1,2].map(i=><Person key={i} x={-3+i*2.5} z={5-i*1.5} i={i}/>)}</>}
+ <WalkingVisitor x={42} z={-5.35} y={.13} distance={3} i={8}/><WalkingVisitor x={-42} z={5.35} y={.13} distance={3} i={9}/>
  {p.stage<5&&<Guide mission='parking' index={guide} speaking={speaking} mouth={mouth}/>} {p.stage===4&&<ActiveCrew mission='parking' step={buildStep} progress={progress}/>} {survey&&<FieldTool mission='parking' survey={survey} onAim={onAim}/>}
  {p.stage===1&&p.surveyed&&<><Line a={[-20,.2,12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><Line a={[20,.2,-12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><group position={[0,1.2,12.5]}><Label text="40 m" size={[4,1]} bg="#a36c24"/></group><group position={[20,1.2,0]} rotation={[0,-Math.PI/2,0]}><Label text="25 m" size={[4,1]} bg="#a36c24"/></group></>}
  </group>}

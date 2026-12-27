@@ -4,7 +4,7 @@ type V=[number,number,number];
 export type TourPoint={name:string;position:V;target:V};
 // Ground-level paths deliberately exclude roads, water and any unverified deck.
 export function tourPoints(mission:Mission,p:Progress):TourPoint[]{
- const d=p.design;if(mission==='parking'||isParking(d)){return [-16,-8,0,8,16].map((x,i)=>({name:['West school path','Pedestrian approach','School frontage','East pedestrian path','East gate observation'][i],position:[x*.35,.72,-13.65*.35],target:[x*.35+1.2,.65,-2]}))}
+ const d=p.design;if(mission==='parking'||isParking(d)){return [...[-16,-8,0,8,16].map((x,i):TourPoint=>({name:['West school path','Pedestrian approach','School frontage','East pedestrian path','East gate observation'][i],position:[x*.35,.72,-13.65*.35],target:[x*.35+1.2,.65,-2]})),{name:'Exit sidewalk',position:[8.4,.82,-1.87],target:[13,.65,0]},{name:'Community street',position:[14.7,.82,-1.87],target:[19.5,.65,0]}]}
  const left:TourPoint[]=[{name:'Community A path',position:[-9,.99,0],target:[-4,1,0]},{name:'Bank A observation',position:[-4.6,.99,0],target:[0,1.2,0]}];
  const right:TourPoint[]=[{name:'Bank B observation',position:[4.6,.99,0],target:[0,1.2,0]},{name:'Community B path',position:[9,.99,0],target:[4.6,1,0]}];
  if(!p.built||!p.passed||!d.ramp||!d.rails)return [...left,...right];

@@ -11,3 +11,11 @@ Asset license: https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.m
 Original Mezzo runtime-generated albedo, normal and roughness atlases model skin pores, woven cloth, leather and hair; these are procedural, not photographic scans. No external texture request is required.
 Additional CC0 facial shape deltas: MakeHuman african-male-young, african-female-young and african-male-old macrodetail targets. Localised head adaptation; rigid translation removed and eye area preserved.
 Source: https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails
+
+V12 photographed/painted skin diffuse source: MakeHuman young_darkskinned_male_diffuse.png, 2048 x 2048, CC0 system skin pack, Manuel Bastioni / MakeHuman. 
+Asset mirror: https://github.com/vestan/vestan.github.io/blob/master/static/compositor/young_darkskinned_male_diffuse.png
+Only RGB samples from the original UVs of 2,566 exposed head/hand vertices are distributed; the original full body image is not shipped. Low-detail vertices average the original samples. Individual complexion tints and original detail atlas are retained.
+V12 recorded motion: Carnegie Mellon University Graphics Lab Motion Capture Database, subjects 35_01 (walk) and 07_04 (slow walk). Free for all uses, see https://mocap.cs.cmu.edu/
+BVH conversion source: https://github.com/una-dinosauria/cmu-mocap/tree/master/data
+Retargeted 32-sample cyclic shoulder/forearm angles and pelvis height from original BVH; procedural inverse-kinematic foot planting is retained; idle and speaking gestures remain original procedural animation.
+V12 community road, buildings, lighting, crossings and gate: original Mezzo geometry, instanced for mobile.
