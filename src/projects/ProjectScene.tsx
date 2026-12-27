@@ -7,8 +7,9 @@ import {Car} from './vehicles';
 import {CommunityScene} from './communityScene';
 import {ParkingLife,BridgeLife} from './communityActors';
 import {FlowingRiver} from './riverFlow';
+import {BridgeFailureScene} from './bridgeFailureScene';
 import {BridgeConstructionSite,CargoTruck} from './bridgeConstruction';
-import {bridgeLoadScenario,bridgeActorPose,bridgeWaterAt,bridgeBank,bridgeUses,type LoadCase} from './simulation';
+import {bridgeLoadScenario,bridgeDamageFrame,bridgeActorPose,bridgeWaterAt,bridgeBank,bridgeUses,type LoadCase} from './simulation';
 import {communityVehiclePosition,communityVehicleLights} from './community';
 import {SiteDetail} from './siteDetail';
 import {Person} from './people';
@@ -68,7 +69,7 @@ function Scene({p,time,loadCase='normal',buildStep=4,progress=1,survey,mission='
  {p.stage<5&&<Guide mission='parking' index={guide} speaking={speaking} mouth={mouth}/>} {p.stage===4&&<ActiveCrew mission='parking' step={buildStep} progress={progress}/>} {survey&&<FieldTool mission='parking' survey={survey} onAim={onAim}/>}
  {p.stage===1&&p.surveyed&&<><Line a={[-20,.2,12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><Line a={[20,.2,-12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><group position={[0,1.2,12.5]}><Label text="40 m" size={[4,1]} bg="#a36c24"/></group><group position={[20,1.2,0]} rotation={[0,-Math.PI/2,0]}><Label text="25 m" size={[4,1]} bg="#a36c24"/></group></>}
  </group>}
- const dm=bridgeMetrics(d),water=run?bridgeWaterAt(time,bridge!.duration):.5,flood=water>1.05,collapse=run&&bridge!.collapseAt!==null?Math.max(0,Math.min(1,(time-bridge!.collapseAt!)/3)):0;const deckColor=(d.purpose??'pedestrian')==='pedestrian'?'#99734e':'#737b7c';
+ const dm=bridgeMetrics(d),water=run?bridgeWaterAt(time,bridge!.duration):.5,flood=water>1.05,frame=bridgeDamageFrame(d,bridge!,run?time:0);const deckColor=(d.purpose??'pedestrian')==='pedestrian'?'#99734e':'#737b7c';
  return <group scale={.52}>
  <group position={[0,2,0]}><SiteDetail mission="bridge" storm={flood}/><BridgeLife speaker={communitySpeaker}/></group><Block p={[0,-1.04,0]} s={[76,1.8,54]} c="#b49b75"/>
  {[-1,1].map(sign=><group key={sign}><Block p={[sign*7,.12,0]} s={[2,1.26,54]} c="#a69972"/><Block p={[sign*23,1.02,0]} s={[30,2.66,54]} c="#83a269"/><group position={[0,bridgeBank,0]}>
@@ -84,13 +85,14 @@ function Scene({p,time,loadCase='normal',buildStep=4,progress=1,survey,mission='
  {p.stage<2?<>{[-1,1].flatMap(sign=>[0,1,2].map(i=><WalkingVisitor key={sign+':'+i} x={sign*(9+i*1.1)} y={bridgeBank} z={i*.9} distance={.7} i={i}/>))}</>:<>
  {part(1)&&[-1,1].map((sign,i)=><Block key={sign} p={[sign*(d.length/2-.5),d.height*factor(1,i,2)/2,0]} s={[1,d.height*factor(1,i,2),d.width+.4]} c="#9c9e9d"/>)}
  {part(1)&&d.pier&&<Block p={[0,d.height*factor(1)/2,0]} s={[.85,d.height*factor(1),d.width*.8]} c="#b0aaa0"/>}
- {part(2)&&Array.from({length:dm.planks},(_,i)=>{const x=-d.length/2+.25+i*.5,drop=collapse*collapse*(d.height-.2)*Math.max(.15,1-Math.abs(x)/(d.length/2));return <group key={i} position={[x,d.height+(1-factor(2,i,dm.planks))*3-drop,0]} rotation={[0,0,collapse*(x<0?-.55:.55)]}><Block p={[0,0,0]} s={[.48*factor(2,i,dm.planks),.22*factor(2,i,dm.planks),d.width*factor(2,i,dm.planks)]} c={p.built?deckColor:'#b3a28a'}/></group>})}
- {part(3)&&[-1,1].map(side=><group key={side} position={[0,(1-factor(3))*3-collapse*collapse*(d.height-.1),0]} rotation={[0,0,side*collapse*.14]} scale={[1,Math.max(.001,factor(3)),1]}>{d.type==='beam'&&<Block p={[0,d.height-.25,side*d.width*.34]} s={[d.length,.28,.2]} c="#596c72"/>}{d.type==='truss'&&Array.from({length:8},(_,i)=>{const x=-d.length/2+i*d.length/8;return <group key={i}><Beam a={[x,d.height,side*d.width/2]} b={[x+d.length/8,d.height+1.35,side*d.width/2]}/><Beam a={[x+d.length/8,d.height+1.35,side*d.width/2]} b={[x+d.length/8,d.height,side*d.width/2]}/></group>})}{d.type==='arch'&&Array.from({length:12},(_,i)=>{const pt=(j:number):Vec=>[-d.length/2+j*d.length/12,d.height-1.2+1.35*Math.sin(Math.PI*j/12),side*d.width/2];return <Beam key={i} a={pt(i)} b={pt(i+1)} th={.3}/>})}{d.rails&&<><Block p={[0,d.height+1,side*d.width/2]} s={[d.length,.12,.1]} c="#596c72"/>{Array.from({length:Math.ceil(d.length/2)+1},(_,i)=><Block key={i} p={[-d.length/2+Math.min(d.length,i*2),d.height+.5,side*d.width/2]} s={[.12,1,.12]} c="#596c72"/>)}</>}</group>)}
+ {!run&&part(2)&&Array.from({length:dm.planks},(_,i)=>{const x=-d.length/2+.25+i*.5;return <group key={i} position={[x,d.height+(1-factor(2,i,dm.planks))*3,0]}><Block p={[0,0,0]} s={[.48*factor(2,i,dm.planks),.22*factor(2,i,dm.planks),d.width*factor(2,i,dm.planks)]} c={p.built?deckColor:'#b3a28a'}/></group>})}
+ {!run&&part(3)&&[-1,1].map(side=><group key={side} position={[0,(1-factor(3))*3,0]} scale={[1,Math.max(.001,factor(3)),1]}>{d.type==='beam'&&<Block p={[0,d.height-.25,side*d.width*.34]} s={[d.length,.28,.2]} c="#596c72"/>}{d.type==='truss'&&Array.from({length:8},(_,i)=>{const x=-d.length/2+i*d.length/8;return <group key={i}><Beam a={[x,d.height,side*d.width/2]} b={[x+d.length/8,d.height+1.35,side*d.width/2]}/><Beam a={[x+d.length/8,d.height+1.35,side*d.width/2]} b={[x+d.length/8,d.height,side*d.width/2]}/></group>})}{d.type==='arch'&&Array.from({length:12},(_,i)=>{const pt=(j:number):Vec=>[-d.length/2+j*d.length/12,d.height-1.2+1.35*Math.sin(Math.PI*j/12),side*d.width/2];return <Beam key={i} a={pt(i)} b={pt(i+1)} th={.3}/>})}{d.rails&&<><Block p={[0,d.height+1,side*d.width/2]} s={[d.length,.12,.1]} c="#596c72"/>{Array.from({length:Math.ceil(d.length/2)+1},(_,i)=><Block key={i} p={[-d.length/2+Math.min(d.length,i*2),d.height+.5,side*d.width/2]} s={[.12,1,.12]} c="#596c72"/>)}</>}</group>)}
  {part(4)&&d.ramp&&[-1,1].map(side=><mesh key={side} scale={[Math.max(.001,factor(4)),1,1]} position={[side*(d.length/2+2),(bridgeBank+d.height+.11)/2,0]} rotation={[0,0,-side*Math.atan2(d.height+.11-bridgeBank,4)]}><boxGeometry args={[Math.hypot(4,d.height+.11-bridgeBank),.17,d.width]}/><meshStandardMaterial color="#a8a39b"/></mesh>)}
- {part(2)&&collapse===0&&d.purpose==='mixed'&&<Block p={[0,d.height+.145,d.width/2-1.65]} s={[d.length,.034,.10]} c="#efdb8b"/>}
- {part(3)&&collapse===0&&d.strength&&d.strength!=='standard'&&[-1,1].map(side=><Block key={side} p={[0,d.height-.35,side*d.width*.32]} s={[d.length,.45,d.strength==='heavy'?.52:.3]} c="#4a5d63"/>)}
- {run&&bridge!.events.map(e=>{const v=bridgeActorPose(d,bridge!,e,time);if(!v)return null;return e.kind==='person'?<Person key={e.id} x={v.x} y={v.y} z={v.z} i={e.id} moving={v.moving} detail={false} ambient phase={time} rotation={Math.PI/2}/>:<group key={e.id} position={[v.x,v.y,v.z]} rotation={[0,0,v.tilt]}><group rotation={[0,Math.PI/2,0]}>{e.kind==='car'?<Car x={0} z={0} i={e.id} braking={!v.moving}/>:<CargoTruck/>}</group></group>})}
- {collapse>0&&<group position={[0,d.height+3.2,0]}><Label text="STRUCTURAL FAILURE" size={[6,.9]} bg="#a32922"/></group>}
+ {!run&&part(2)&&d.purpose==='mixed'&&<Block p={[0,d.height+.145,d.width/2-1.65]} s={[d.length,.034,.10]} c="#efdb8b"/>}
+ {!run&&part(3)&&d.strength&&d.strength!=='standard'&&[-1,1].map(side=><Block key={side} p={[0,d.height-.35,side*d.width*.32]} s={[d.length,.45,d.strength==='heavy'?.52:.3]} c="#4a5d63"/>)}
+ {run&&<BridgeFailureScene d={d} frame={frame} water={water}/>}
+ {run&&bridge!.events.map(e=>{const v=bridgeActorPose(d,bridge!,e,time,frame);if(!v)return null;return e.kind==='person'?<Person key={e.id} x={v.x} y={v.y} z={v.z} i={e.id} moving={v.moving} detail={false} ambient phase={time} rotation={Math.PI/2}/>:<group key={e.id} position={[v.x,v.y,v.z]} rotation={[0,0,v.tilt]}><group rotation={[0,Math.PI/2,0]}>{e.kind==='car'?<Car x={0} z={0} i={e.id} braking={!v.moving}/>:<CargoTruck/>}</group></group>})}
+ {run&&frame.failed&&<group position={[frame.hinge,d.height+3.2,0]}><Label text={frame.phase.toUpperCase()} size={[7.2,.9]} bg="#a32922"/></group>}
 
  </>}
  {p.stage<5&&<group position={[0,2,0]}><Guide mission='bridge' index={guide} speaking={speaking} mouth={mouth}/></group>} {survey&&<FieldTool mission='bridge' survey={survey} onAim={onAim}/>}

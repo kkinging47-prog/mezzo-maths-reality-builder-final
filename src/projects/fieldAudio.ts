@@ -1,9 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
-import type {Mission} from './simulation';
+import type {Mission,BridgeCue} from './simulation';
+import {playBridgeCue} from './bridgeSound';
 // Local synthesis only: no audio downloads, remote voices, music, or external services.
 function noise(ctx:AudioContext){const b=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);const a=b.getChannelData(0);let prev=0;for(let i=0;i<a.length;i++){prev=.82*prev+.18*(Math.random()*2-1);a[i]=prev}const s=ctx.createBufferSource();s.buffer=b;s.loop=true;return s}
-export function useFieldAudio(mission:Mission,running:boolean,flood:boolean,building:boolean,speaking=false,listenerX=0){
+export function useFieldAudio(mission:Mission,running:boolean,flood:boolean,building:boolean,speaking=false,listenerX=0,bridge?:{time:number;speed:number;cues:BridgeCue[];active:boolean;hinge:number}){
  const [enabled,setEnabled]=useState(false),[error,setError]=useState(''),[volume,setVolume]=useState(.55);const state=useRef<{ctx:AudioContext;master:GainNode;air:GainNode;water:GainNode;engine:GainNode;timer:number;bed:HTMLAudioElement}|null>(null);
+ const previous=useRef<{time:number;active:boolean;cues:BridgeCue[]|undefined}>({time:0,active:false,cues:undefined});
+ useEffect(()=>{const prior=previous.current;previous.current={time:bridge?.time??0,active:!!bridge?.active,cues:bridge?.cues};const a=state.current;if(!bridge||!a||a.ctx.state!=='running'||!bridge.active||!prior.active||prior.cues!==bridge.cues||bridge.time<=prior.time||bridge.time-prior.time>Math.max(.5,bridge.speed*.35))return;for(const cue of bridge.cues)if(cue.at>prior.time&&cue.at<=bridge.time)playBridgeCue(a.ctx,a.master,cue,bridge.speed,(bridge.hinge*.52-listenerX)/12);},[bridge?.time,bridge?.active,bridge?.cues,bridge?.speed,bridge?.hinge,listenerX]);
  const flags=useRef({running,flood,building,speaking,volume,listenerX});flags.current={running,flood,building,speaking,volume,listenerX};
  function stop(){const s=state.current;state.current=null;if(s){clearInterval(s.timer);s.bed.pause();s.bed.removeAttribute('src');s.bed.load();void s.ctx.close().catch(()=>{})}setEnabled(false)}
  function start(){if(state.current){stop();return}try{

@@ -109,18 +109,72 @@ export type BridgeLoadScenario=ReturnType<typeof bridgeLoadScenario>;
 export function bridgeLoadAt(s:BridgeLoadScenario,t:number){return s.accessible?s.events.filter(e=>e.entry<=Math.min(t,s.collapseAt??Infinity)&&e.exit>Math.min(t,s.collapseAt??Infinity)).reduce((n,e)=>n+e.load,0):0;}
 export function bridgeWaterAt(t:number,duration:number){const u=Math.max(0,Math.min(1,(t/duration-.12)/.5));return normalWater+(floodWater-normalWater)*u*u*(3-2*u);}
 export function bridgeDeckY(d:BridgeDesign,x:number){const a=Math.abs(x)-d.length/2;if(a<=0)return d.height+.11;if(d.ramp&&a<4)return bridgeBank+(d.height+.11-bridgeBank)*(1-a/4);return bridgeBank;}
-export function bridgeActorPose(d:BridgeDesign,s:BridgeLoadScenario,e:BridgeActor,t:number){
- const half=d.length/2,fall=s.collapseAt!==null&&t>=s.collapseAt,ts=fall?s.collapseAt!:t,local=ts-e.entry;
+// A deterministic classroom visual model, not a structural engineering solver.
+// The original assessment threshold is unchanged. The same deformation drives
+// all deck parts, vehicles, plan view and sound, so replay is reproducible.
+const unit=(v:number)=>Math.max(0,Math.min(1,v));
+const smooth=(v:number)=>{const u=unit(v);return u*u*(3-2*u);};
+export function bridgeDamageFrame(d:BridgeDesign,s:BridgeLoadScenario,t:number){
+ const half=d.length/2,failed=s.collapseAt!==null&&t>=s.collapseAt,at=failed?s.collapseAt!:t,age=failed?t-s.collapseAt!:0;
+ let weight=0,center=0;
+ if(s.accessible)for(const e of s.events){
+  const f=smooth((at-e.entry)/.55)*smooth((e.exit-at)/.55);
+  const w=e.load*f;weight+=w;center+=w*Math.max(-half,Math.min(half,-half+(at-e.entry)*e.speed));
+ }
+ const ratio=weight/Math.max(1,s.capacity),liveRatio=bridgeLoadAt(s,t)/Math.max(1,s.capacity);
+ const cx=weight?center/weight:0;
+ // A bounded visual flex, with greater flex on the weaker structure and more
+ // focused deformation around the applied load. Zero at the bank supports.
+ const stiffness=(d.strength==='heavy'?.7:d.strength==='reinforced'?.86:1)*(d.type==='beam'?1.2:d.type==='arch'?.88:1);
+ const sag=Math.min(.72,Math.pow(Math.min(2,ratio),1.45)*.34*stiffness*d.length/16);
+ const hinge=Math.max(-half+2,Math.min(half-2,Math.round(cx*2)/2));
+ const fracture=failed?smooth((age-.35)/.65):0;
+ const fold=failed?smooth((age-.55)/2.45):0;
+ const phase=failed?(age<.35?'Overload — joints straining':age<1.05?'Fracture — members breaking':age<3.25?'Progressive collapse':'Collapsed — debris settling'):liveRatio>=.8?'High strain':liveRatio>0?'Elastic bending':'Unloaded';
+ return {ratio,liveRatio,center:cx,hinge,sag,age,failed,fracture,fold,phase};
+}
+export type BridgeDamageFrame=ReturnType<typeof bridgeDamageFrame>;
+function bridgeFlex(d:BridgeDesign,f:BridgeDamageFrame,x:number){
+ const half=d.length/2;if(Math.abs(x)>=half)return 0;
+ return f.sag*Math.sin(Math.PI*(x+half)/d.length)*(.72+.28*Math.exp(-Math.pow((x-f.center)/(d.length*.29),2)));
+}
+export function bridgeSectionPose(d:BridgeDesign,f:BridgeDamageFrame,x:number,side=x<=f.hinge?-1:1){
+ const half=d.length/2;
+ if(Math.abs(x)>half)return {x,y:bridgeDeckY(d,x),tilt:Math.atan2(bridgeDeckY(d,x+.05)-bridgeDeckY(d,x-.05),.1)};
+ const y0=d.height+.11-bridgeFlex(d,f,x);
+ const flexTilt=Math.atan2(bridgeFlex(d,f,x-.04)-bridgeFlex(d,f,x+.04),.08);
+ if(!f.failed||f.fold===0)return {x,y:y0,tilt:flexTilt};
+ const anchor=side<0?-half:half,dist=Math.abs(x-anchor),span=Math.abs(f.hinge-anchor);
+ // Each broken half is hinged at its bank, with independent rotation and
+ // progressively separating ends. Inner panels settle against the riverbed.
+ const angle=f.fold*Math.min(1.05,Math.asin(Math.min(.94,(d.height+.18)/Math.max(1,span)))+.17);
+ const xx=anchor+(x-anchor)*Math.cos(angle);
+ const yy=Math.max(.06,y0-dist*Math.sin(angle));
+ return {x:xx,y:yy,tilt:Math.max(-1.05,Math.min(1.05,flexTilt+side*angle))};
+}
+export type BridgeCue={at:number;kind:'creak'|'crack'|'snap'|'impact'|'splash';energy:number};
+export function bridgeSoundCues(s:BridgeLoadScenario):BridgeCue[]{
+ if(!s.accessible)return [];
+ const cues:BridgeCue[]=[];let last=-10;
+ for(const e of s.events){const at=e.entry+.18,ratio=bridgeLoadAt(s,at)/Math.max(1,s.capacity);if(at<= (s.collapseAt??Infinity)&&ratio>=.68&&at-last>=1.15){cues.push({at,kind:'creak',energy:Math.min(1,ratio)});last=at;}}
+ if(s.collapseAt!==null)for(const [delay,kind,energy] of [[.04,'crack',.7],[.42,'snap',1],[.85,'crack',.87],[1.35,'snap',.8],[2.1,'impact',1],[2.45,'splash',1],[3.15,'impact',.5],[3.45,'splash',.55]] as const)cues.push({at:s.collapseAt+delay,kind,energy});
+ return cues.sort((a,b)=>a.at-b.at);
+}
+export function bridgeActorPose(d:BridgeDesign,s:BridgeLoadScenario,e:BridgeActor,t:number,frame=bridgeDamageFrame(d,s,t)){
+ const half=d.length/2,fall=frame.failed,ts=fall?s.collapseAt!:t,local=ts-e.entry;
  if(local< -6||local>(e.exit-e.entry)+6)return null;
  const length=e.kind==='truck'?6.5:e.kind==='car'?4.2:.5;
  let x=local<0?-half+local*e.speed:Math.min(half+6*e.speed,-half+local*e.speed);
  if(!s.accessible)x=Math.min(x,-half-4-length/2);
  if(fall&&x< -half)return null;
  if(fall&&x>half)return null;
- let y=bridgeDeckY(d,x),tilt=0;
- if(fall){const u=Math.min(1,(t-s.collapseAt!)/3);if(e.kind==='person'&&u>.32)return null;y-=Math.min(y-.08,u*u*(d.height+1));tilt=(x<0?-1:1)*u*.7;}
- else tilt=Math.atan2(bridgeDeckY(d,x+.2)-bridgeDeckY(d,x-.2),.4);
- return {x,y,z:e.z,tilt,moving:s.accessible&&!fall,fall};
+ // People are removed once members fracture (no injury depiction). Vehicles
+ // remain on the failing section and slide toward its broken end.
+ if(fall&&e.kind==='person'&&frame.age>.8)return null;
+ const side=x<=frame.hinge?-1:1;
+ if(fall&&e.kind!=='person'){const u=frame.fold; x+= (frame.hinge-x)*u*.72;}
+ const pose=bridgeSectionPose(d,frame,x,side);
+ return {x:pose.x,y:pose.y,z:e.z,tilt:pose.tilt,moving:s.accessible&&!fall,fall};
 }
 export function evaluateBridge(d:BridgeDesign){
  const m=bridgeMetrics(d),scenario=bridgeLoadScenario(d);const checks:TestCheck[]=[
