@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 const root=path.resolve('dist');
 function walk(p){return fs.readdirSync(p,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(p,e.name)):[path.join(p,e.name)])}
-const files=walk(root).filter(p=>/\.(html|js|css|webp|svg|png|mp3|woff2?)$/i.test(p)&&!p.endsWith('mezzo-sw.js')).map(p=>'/'+path.relative(root,p).replaceAll(path.sep,'/')).sort();
+const files=walk(root).filter(p=>/\.(html|txt|js|css|webp|svg|png|mp3|woff2?)$/i.test(p)&&!p.endsWith('mezzo-sw.js')).map(p=>'/'+path.relative(root,p).replaceAll(path.sep,'/')).sort();
 const hash=crypto.createHash('sha256');for(const f of files)hash.update(fs.readFileSync(root+f));const version=hash.digest('hex').slice(0,14);
 const script=`const VERSION='mezzo-offline-${version}';
 const FILES=${JSON.stringify(files)};

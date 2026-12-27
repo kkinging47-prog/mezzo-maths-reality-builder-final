@@ -3,6 +3,7 @@ import {useFrame} from '@react-three/fiber';
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {useVisualQuality} from '../vr/visualQuality';
+import {headData} from './humanHeadData';
 import {Contact} from './realism';
 type V=[number,number,number];
 const bones:{name:string;parent:number;p:V}[]=[
@@ -10,10 +11,12 @@ const bones:{name:string;parent:number;p:V}[]=[
 {name:'leftArm',parent:1,p:[-.205,.32,0]},{name:'leftForearm',parent:4,p:[0,-.26,0]},{name:'rightArm',parent:1,p:[.205,.32,0]},{name:'rightForearm',parent:6,p:[0,-.26,0]},
 {name:'leftLeg',parent:0,p:[-.10,-.02,0]},{name:'leftShin',parent:8,p:[0,-.37,0]},{name:'leftFoot',parent:9,p:[0,-.36,0]},
 {name:'rightLeg',parent:0,p:[.10,-.02,0]},{name:'rightShin',parent:11,p:[0,-.37,0]},{name:'rightFoot',parent:12,p:[0,-.36,0]},
-{name:'leftLid',parent:2,p:[-.062,.135,.143]},{name:'rightLid',parent:2,p:[.062,.135,.143]}];
+{name:'leftLid',parent:2,p:[-.052,.132,.135]},{name:'rightLid',parent:2,p:[.052,.132,.135]}];
 function skeleton(){const bs=bones.map(x=>{const b=new T.Bone();b.name=x.name;b.position.set(...x.p);return b});bones.forEach((x,i)=>{if(x.parent>=0)bs[x.parent].add(bs[i])});bs[0].updateMatrixWorld(true);return bs}
 const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:0});
 const cache=new Map<string,T.BufferGeometry>();
+export function humanHead(){const bin=atob(headData),raw=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)raw[i]=bin.charCodeAt(i);const dv=new DataView(raw.buffer),n=dv.getUint16(0,true),m=dv.getUint16(2,true),pos=new Float32Array(n*3),uv=new Float32Array(n*2),indices=new Uint16Array(m);for(let i=0;i<n;i++){pos[i*3]=dv.getInt16(4+i*6,true)*.00016;pos[i*3+1]=(dv.getInt16(6+i*6,true)/1000-6.45)*.15;pos[i*3+2]=(dv.getInt16(8+i*6,true)/1000-.60)*.16;}for(let i=0;i<m;i++)indices[i]=dv.getUint16(4+n*6+i*2,true);const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(new T.BufferAttribute(indices,1));g.computeVertexNormals();return g}
+
 // Each part is bound to a named joint. All coloured surfaces are batched into one skinned mesh.
 export function geometry(i:number,worker:boolean,detail:boolean){const k=[i%12,worker,detail].join(':');const cached=cache.get(k);if(cached)return cached;
  const bs=skeleton(),pieces:T.BufferGeometry[]=[];
@@ -24,15 +27,17 @@ export function geometry(i:number,worker:boolean,detail:boolean){const k=[i%12,w
  ell(0,[0,0,0],[.205,.15,.122],pants);
  ell(1,[0,.15,0],[.222,.275,.13],shirt);ell(1,[0,.32,0],[.221,.105,.123],shirt);
  limb(1,[0,.37,0],.065,.085,.14,skin);
- ell(2,[0,.115,.01],[.137,.182,.133],skin);ell(3,[0,.058,.025],[.103,.075,.103],skin);
- // Eyes, brows, nose, lips and a jaw joint.
- for(const s of [-1,1]){ell(2,[s*.136,.11,0],[.031,.052,.026],skin);ell(2,[s*.056,.132,.123],[.033,.017,.014],'#e2d5c4');ell(2,[s*.056,.132,.136],[.013,.013,.008],'#33271f');ell(2,[s*.056,.132,.143],[.006,.007,.003],'#171416');ell(2,[s*.056,.161,.123],[.035,.006,.009],'#29221e');ell(s<0?14:15,[0,0,0],[.035,.017,.008],skin)}
- ell(2,[0,.104,.144],[.026,.044,.028],skin);ell(2,[0,.078,.153],[.032,.017,.023],skin);
- ell(2,[0,.041,.124],[.04,.008,.018],'#503027');ell(3,[0,-.018,.045],[.038,.012,.019],'#76483d');
- part(new T.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI*.57),2,[0,.145,-.012],[.143,.152,.141],'#25211f');
+ const head=humanHead();
+ // Anatomical surface from the CC0 MakeHuman base, with restrained vertex shading and lower jaw weighting.
+ part(head,2,[0,0,0],[1,1,1],skin);
+ const hc=head.attributes.color,weights=head.attributes.skinWeight,indices=head.attributes.skinIndex,positions=head.attributes.position;
+ for(let j=0;j<positions.count;j++){const px=positions.getX(j),py=positions.getY(j)-1.41,pz=positions.getZ(j);const mouthRegion=Math.abs(px)<.038&&py>.027&&py<.065&&pz>.115;if(mouthRegion){hc.setXYZ(j,hc.getX(j)*.68,hc.getY(j)*.55,hc.getZ(j)*.61)}if(py<.077&&py>-.025&&pz>.065){const w=Math.max(0,Math.min(.68,(.077-py)*12));indices.setXY(j,2,3);weights.setXY(j,1-w,w)}}
+ for(const s of [-1,1]){ell(2,[s*.052,.132,.119],[.022,.015,.015],'#e2d5c4');ell(2,[s*.052,.132,.131],[.010,.010,.006],'#33271f');ell(2,[s*.052,.132,.137],[.005,.006,.003],'#171416');ell(2,[s*.052,.157,.12],[.026,.006,.009],'#29221e');ell(s<0?14:15,[0,0,0],[.029,.015,.008],skin)}
+ part(new T.SphereGeometry(1,20,12,0,Math.PI*2,0,Math.PI*.57),2,[0,.21,-.023],[.14,.12,.145],'#25211f');
  if(i%4===1&&!worker)ell(2,[0,.25,-.1],[.12,.11,.12],'#29211d');
- if(worker){part(new T.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI/2),2,[0,.21,0],[.176,.11,.167],'#e6b837');ell(2,[0,.21,.066],[.178,.018,.19],'#e6b837');for(const h of [.08,.26])ell(1,[0,h,.125],[.19,.022,.015],'#f4edb0')}
- else {ell(1,[0,.31,.12],[.078,.02,.017],'#e4e0cc');if(detail)ell(1,[.09,.18,.123],[.052,.06,.008],shirt)}
+ if(worker){part(new T.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI/2),2,[0,.25,0],[.176,.12,.167],'#e6b837');ell(2,[0,.25,.066],[.178,.018,.19],'#e6b837');for(const h of [.08,.26])ell(1,[0,h,.125],[.19,.022,.015],'#f4edb0')}
+ else {ell(1,[0,.31,.12],[.078,.02,.017],'#e4e0cc');if(detail){for(const y of [.09,.17,.25])ell(1,[0,y,.13],[.008,.008,.007],'#d9c6a6');part(new T.BoxGeometry(.076,.075,.012),1,[.1,.18,.125],[1,1,1],shirt)}}
+ part(new T.BoxGeometry(.36,.038,.25),0,[0,.028,0],[1,1,1],'#3d3029');part(new T.BoxGeometry(.053,.03,.012),0,[0,.028,.13],[1,1,1],'#b1a287');
  for(const [a,f,l,k,foot] of [[4,5,8,9,10],[6,7,11,12,13]]){
  ell(a,[0,-.025,0],[.085,.09,.082],shirt);limb(a,[0,-.115,0],.073,.058,.23,shirt);ell(a,[0,-.255,0],[.052,.057,.054],skin);
  limb(f,[0,-.11,0],.054,.037,.23,skin);ell(f,[0,-.24,.005],[.044,.075,.03],skin);
