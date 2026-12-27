@@ -1,7 +1,7 @@
 import {build} from 'esbuild';import * as T from 'three';import assert from 'node:assert/strict';import fs from 'node:fs';
 const path='tests/.realism-test-generated.mjs';
 try{
- await build({stdin:{contents:"export {geometry,decodeCharacter,characterSkeleton,poseCharacter,characterBoneCount,gaitFoot} from './src/projects/people';export {model,streetBody} from './src/projects/vehicles';export {createCharacterAtlas,atlasUV,characterMaterial} from './src/projects/characterMaterials';export {guideCamera} from './src/projects/characterCamera';export {tourPoints,tourIndex} from './src/projects/tour';export {newProgress,evaluateParking,startParking} from './src/projects/simulation';export {communityVehiclePosition,departureRunout,communityRoadEnd,isGateCorridor} from './src/projects/community';export {capturedWalk} from './src/projects/mocap';export {visualQuality} from './src/vr/visualQuality';export {riverFlow,siteActorBudget,siteMachinePose} from './src/projects/bridgeSiteLife';export {constructionTruckGeometry} from './src/projects/bridgeConstruction';export {evaluateBridge,bridgeLoadScenario,bridgeActorPose,bridgeWaterAt,bridgeBank,bridgeDeckY,bridgeLoadAt,bridgeDamageFrame,bridgeSectionPose,bridgeSoundCues} from './src/projects/simulation';export {trafficActor,trafficClock,loopPosition,loopLength,trafficCycle,crossingActor,communityTrafficBudget,dropOffActor,dropOffTaxi,communityConversations} from './src/projects/communityLife';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',outfile:path,packages:'external',jsx:'automatic'});
+ await build({stdin:{contents:"export {geometry,decodeCharacter,characterSkeleton,poseCharacter,characterBoneCount,gaitFoot} from './src/projects/people';export {model,streetBody} from './src/projects/vehicles';export {createCharacterAtlas,atlasUV,characterMaterial} from './src/projects/characterMaterials';export {guideCamera} from './src/projects/characterCamera';export {tourPoints,tourIndex} from './src/projects/tour';export {newProgress,evaluateParking,startParking} from './src/projects/simulation';export {communityVehiclePosition,departureRunout,communityRoadEnd,isGateCorridor} from './src/projects/community';export {capturedWalk} from './src/projects/mocap';export {visualQuality} from './src/vr/visualQuality';export {riverFlow,siteActorBudget,siteMachinePose} from './src/projects/bridgeSiteLife';export {constructionTruckGeometry} from './src/projects/bridgeConstruction';export {evaluateBridge,bridgeLoadScenario,bridgeActorPose,bridgeWaterAt,bridgeBank,bridgeDeckY,bridgeLoadAt,bridgeOnDeck,customBridgePlan,defaultCustomBridgeLoad,bridgeDamageFrame,bridgeSectionPose,bridgeSoundCues} from './src/projects/simulation';export {trafficActor,trafficClock,loopPosition,loopLength,trafficCycle,crossingActor,communityTrafficBudget,dropOffActor,dropOffTaxi,communityConversations} from './src/projects/communityLife';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',outfile:path,packages:'external',jsx:'automatic'});
  const x=await import('./.realism-test-generated.mjs');
  for(let i=0;i<12;i++){for(const detail of [false,true])for(const worker of [false,true]){const g=x.geometry(i,worker,detail);const n=g.attributes.position.count;assert(n>500);assert.equal(g.attributes.skinIndex.count,n);assert.equal(g.attributes.skinWeight.count,n);for(const v of g.attributes.position.array)assert(Number.isFinite(v));for(let j=0;j<n;j++){assert(g.attributes.skinIndex.getX(j)<x.characterBoneCount);assert(Math.abs(g.attributes.skinWeight.getX(j)+g.attributes.skinWeight.getY(j)-1)<.00001)}assert.equal(g.attributes.color.count,n);assert(g.boundingSphere.radius<2)}const m=x.model(i);for(const g of Object.values(m)){assert(g.attributes.position.count>0);for(const v of g.attributes.normal.array)assert(Number.isFinite(v));}}
  const src=x.decodeCharacter();assert(src.positions.length/3>4000);assert(src.indices.length/3>8000);assert.deepEqual([...new Set(src.kinds)].sort(),[0,1,2,3,4]);assert(src.indices.every(i=>i<src.kinds.length));
@@ -62,6 +62,36 @@ try{
   for(const e of s.events){const v=x.bridgeActorPose(d,s,e,t,f);if(v)assert([v.x,v.y,v.tilt].every(Number.isFinite));}}
   const cues=x.bridgeSoundCues(s);assert(cues.every((v,i)=>v.at>=0&&v.at<=s.duration&&(i===0||cues[i-1].at<=v.at)));assert.deepEqual(cues,x.bridgeSoundCues(s));if(s.collapseAt===null)assert(cues.every(q=>q.kind==='creak'));else for(const kind of ['crack','snap','impact','splash'])assert(cues.some(q=>q.kind===kind&&q.at>=s.collapseAt));
  }
+ // V17 simultaneous custom convoys: enough physical space, independent
+ // truck load, exact sum, capacity failure, and no grade mutation.
+ const customDesign={...strong,width:8,length:20};
+ const safeInput={people:10,cars:2,trucks:1,truckLoad:80};
+ const safeCustom=x.bridgeLoadScenario(customDesign,'custom',safeInput);
+ assert(!safeCustom.customIssue&&safeCustom.accessible);
+ assert.equal(safeCustom.peak,126);assert.equal(safeCustom.plannedLoad,126);assert.equal(safeCustom.collapseAt,null);
+ assert.equal(x.bridgeOnDeck(safeCustom,safeCustom.togetherAt).length,13);
+ assert.equal(x.bridgeLoadAt(safeCustom,safeCustom.togetherAt),126);
+ assert.equal(safeCustom.crossed.length,13);
+ const loadedInput={...safeInput,truckLoad:170},loadedCustom=x.bridgeLoadScenario(customDesign,'custom',loadedInput);
+ assert.equal(loadedCustom.peak,216);assert(loadedCustom.collapseAt!==null);assert(x.bridgeLoadAt(loadedCustom,loadedCustom.collapseAt)>loadedCustom.capacity);
+ assert(x.bridgeSoundCues(loadedCustom).some(q=>q.kind==='splash'));
+ assert.equal(x.bridgeLoadScenario(customDesign,'custom',safeInput).collapseAt,null);
+ assert.deepEqual(x.bridgeLoadScenario(customDesign,'custom',safeInput),safeCustom);
+ assert.equal(x.bridgeLoadScenario(customDesign,'normal').peak,106);
+ for(const bad of [{...safeInput,people:0,cars:0,trucks:0},{...safeInput,truckLoad:-10},{...safeInput,trucks:4},{...safeInput,people:4.2}])assert(x.bridgeLoadScenario(customDesign,'custom',bad).customIssue);
+ assert(x.bridgeLoadScenario({...customDesign,purpose:'pedestrian'},'custom',safeInput).customIssue);
+ assert(x.bridgeLoadScenario({...customDesign,width:6,length:16},'custom',{people:10,cars:6,trucks:3,truckLoad:90}).customIssue);
+ let tested=0,fit=0;
+ for(const length of [16,18,20])for(const width of [6,7,8])for(const people of [0,6,16,30,40])for(const cars of [0,1,2,3,4,5,6])for(const trucks of [0,1,2,3]){
+  const d={...customDesign,length,width},input={people,cars,trucks,truckLoad:90},plan=x.customBridgePlan(d,input);tested++;
+  if(plan.issue)continue;fit++;
+  const s=x.bridgeLoadScenario(d,'custom',input);
+  assert.equal(s.events.length,people+cars+trucks);assert.equal(s.peak,people+18*cars+90*trucks);
+  const at=s.togetherAt,positions=s.events.map(e=>({x:-length/2+(at-e.entry)*e.speed,z:e.z,kind:e.kind,l:e.kind==='truck'?6.5:e.kind==='car'?4.2:.45,w:e.kind==='truck'?2.6:e.kind==='car'?1.95:.48}));
+  assert(s.events.every(e=>e.entry<=at&&e.exit>at));assert(positions.every(p=>Math.abs(p.x)+p.l/2<=length/2+1e-6&&Math.abs(p.z)+p.w/2<=width/2+1e-6));
+  for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++){const a=positions[i],b=positions[j];assert(Math.abs(a.x-b.x)>=(a.l+b.l)/2-1e-6||Math.abs(a.z-b.z)>=(a.w+b.w)/2-1e-6);}
+ }
+ assert(fit>0&&fit<tested);console.log('PASS V17 '+tested+' simultaneous custom-load configurations, '+fit+' physically fitting, footprint separation, exact summed load, adjustable truck weight, replay determinism and overload failure.');
  console.log('PASS V16 load-responsive elastic flex, fixed bank supports, progressive separated fracture, actor contact, deterministic replay and time-ordered Foley cues across 36 design combinations.');
  assert.equal(x.bridgeWaterAt(0,60),.5);assert.equal(x.bridgeWaterAt(60,60),2);assert(x.bridgeBank>2);assert(x.bridgeWaterAt(30,60)>x.bridgeWaterAt(15,60));assert.equal(x.bridgeDeckY(strong,20),x.bridgeBank);
  for(const kind of ['cargo','chassis','tipper']){const g=x.constructionTruckGeometry(kind);assert(g.attributes.position.count>20);assert(g.attributes.position.array.every(Number.isFinite));assert.equal(g.attributes.position.count,g.attributes.color.count)}

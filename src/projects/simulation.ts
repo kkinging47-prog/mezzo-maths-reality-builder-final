@@ -2,7 +2,9 @@ export type Mission='parking'|'bridge';
 export type ParkingDesign={angle:45|60|90;bayWidth:number;aisle:number;walkway:number;gate:boolean;accessible:boolean};
 export type BridgePurpose='pedestrian'|'car'|'truck'|'mixed';
 export type BridgeStrength='standard'|'reinforced'|'heavy';
-export type LoadCase='normal'|'peak'|'overload';
+export type LoadCase='normal'|'peak'|'overload'|'custom';
+export type CustomBridgeLoad={people:number;cars:number;trucks:number;truckLoad:number};
+export const customBridgeLimits={people:40,cars:6,trucks:3,truckLoad:240,minTruckLoad:20,truckStep:10} as const;
 export type BridgeDesign={purpose?:BridgePurpose;strength?:BridgeStrength;type:'beam'|'truss'|'arch';width:number;length:number;height:number;pier:boolean;rails:boolean;ramp:boolean};
 export type Design=ParkingDesign|BridgeDesign;
 export type Task={prompt:string;choices:string[];correct:number;explain:string;lab:string};
@@ -83,17 +85,57 @@ export function vehiclePosition(e:VehicleEvent,t:number,d:ParkingDesign):{x:numb
  const k=(p-.67)/.33;return {x:slot.x,z:sign*Math.abs(slot.z)*k,rotation:90+(slot.angle-90)*k};
 }
 export type BridgeActor={id:number;kind:'person'|'car'|'truck';entry:number;exit:number;load:number;z:number;speed:number};
-export function bridgeLoadScenario(d:BridgeDesign,level:LoadCase='normal'){
+// Custom convoys are laid out at a common time before generating the arrival
+// events. Vehicle footprint lengths and separated walkway lanes prevent
+// overlapping actors; if they cannot all fit at once, the student must revise.
+export function defaultCustomBridgeLoad(d:BridgeDesign):CustomBridgeLoad{
+ const purpose=d.purpose??'pedestrian';return {people:purpose==='pedestrian'||purpose==='mixed'?6:0,cars:purpose==='car'||purpose==='mixed'?1:0,trucks:purpose==='truck'||purpose==='mixed'?1:0,truckLoad:90};
+}
+export function customBridgePlan(d:BridgeDesign,input:CustomBridgeLoad){
+ const {people,cars,trucks,truckLoad}=input,limits=customBridgeLimits,purpose=d.purpose??'pedestrian';
+ const events:BridgeActor[]=[],togetherAt=6+d.length/1.2,half=d.length/2;
+ const plannedLoad=people+cars*18+trucks*truckLoad;
+ const fail=(issue:string)=>({events:[] as BridgeActor[],issue,togetherAt,plannedLoad});
+ if(![people,cars,trucks,truckLoad].every(Number.isInteger)||people<0||people>limits.people||cars<0||cars>limits.cars||trucks<0||trucks>limits.trucks||truckLoad<limits.minTruckLoad||truckLoad>limits.truckLoad||truckLoad%limits.truckStep!==0)return fail('Choose whole numbers within the custom load limits.');
+ if(!people&&!cars&&!trucks)return fail('Choose at least one pedestrian, car or cargo truck.');
+ if((people&&purpose!=='mixed'&&purpose!=='pedestrian')||(cars&&purpose!=='mixed'&&purpose!=='car')||(trucks&&purpose!=='mixed'&&purpose!=='truck'))return fail('These users are not permitted by the selected bridge purpose. Choose mixed use or remove the incompatible users.');
+ const add=(kind:BridgeActor['kind'],x:number,z:number,speed:number,load:number)=>{const entry=togetherAt-(x+half)/speed;events.push({id:events.length,kind,entry,exit:entry+d.length/speed,load,z,speed});};
+ if(people){
+  const walkWidth=purpose==='mixed'?1.65:d.width,tracks=Math.max(1,Math.floor(walkWidth/.74));
+  for(let i=0;i<people;i++){const row=Math.floor(i/tracks),x=half-.75-row*.88;if(x< -half+.65)return fail('The selected pedestrians cannot all fit on the walkway at once. Reduce the number or redesign a wider/longer bridge.');const z=purpose==='mixed'?d.width/2-walkWidth+(i%tracks+.5)*walkWidth/tracks:-d.width/2+(i%tracks+.5)*d.width/tracks;add('person',x,z,1.2,1);}
+ }
+ if(cars||trucks){
+  const roadWidth=d.width-(purpose==='mixed'?1.65:0),minLane=trucks?3.05:2.6;
+  const lanes=Math.floor(roadWidth/minLane);if(lanes<1)return fail('The roadway is too narrow for the selected vehicles.');
+  const laneWidth=roadWidth/lanes,fronts=Array.from({length:lanes},()=>half-.18);
+  const vehicles=[...Array.from({length:trucks},()=>({kind:'truck' as const,length:6.5,load:truckLoad})),...Array.from({length:cars},()=>({kind:'car' as const,length:4.2,load:18}))];
+  for(const v of vehicles){
+   // Best available lane: place larger trucks first, then cars. All road
+   // traffic moves together at the same illustrative speed, preserving gaps.
+   const lane=fronts.reduce((best,front,i)=>front>fronts[best]?i:best,0);
+   const x=fronts[lane]-v.length/2;
+   if(x-v.length/2< -half+.18)return fail('The selected cars and trucks cannot all fit on the roadway at once. Reduce traffic or increase the bridge length/width.');
+   add(v.kind,x,-d.width/2+(lane+.5)*laneWidth,1.65,v.load);
+   fronts[lane]-=v.length+.65;
+  }
+ }
+ return {events,issue:'',togetherAt,plannedLoad};
+}
+export function bridgeLoadScenario(d:BridgeDesign,level:LoadCase='normal',custom?:CustomBridgeLoad){
  const m=bridgeMetrics(d),purpose=d.purpose??'pedestrian',people=purpose==='pedestrian'||purpose==='mixed',cars=purpose==='car'||purpose==='mixed',trucks=purpose==='truck'||purpose==='mixed';
  const events:BridgeActor[]=[],count=level==='normal'?16:level==='peak'?24:40,spacing=level==='normal'?.65:level==='peak'?.48:.28;
  const add=(kind:BridgeActor['kind'],entry:number,load:number,z:number,speed:number)=>{events.push({id:events.length,kind,entry,exit:entry+d.length/speed,load,z,speed});};
+ const customPlan=level==='custom'?customBridgePlan(d,custom??defaultCustomBridgeLoad(d)):null;
+ if(customPlan)events.push(...customPlan.events);
+ else {
  if(people)for(let i=0;i<count;i++)add('person',6+i*spacing,1,purpose==='mixed'?d.width/2-.65-(i%2)*.65:(i%2===0?-.33:.33),1.2);
  const roadZ=purpose==='mixed'?-.9:0;
  let next=6;
  if(trucks){next=people?6+(count-1)*spacing+.05:6;add('truck',next,level==='normal'?90:level==='peak'?115:200,roadZ,2.1);next+=d.length/2.1+11;}
  if(cars){add('car',next,level==='normal'?18:level==='peak'?28:65,roadZ,2.6);add('car',next+d.length/2.6+11,level==='normal'?18:level==='peak'?28:65,roadZ,2.6);}
+ }
  // Geometry determines access. Span weakness reduces the illustrative load rating.
- const accessible=d.length>=16&&d.width>=m.requiredWidth&&d.height>=2.5&&d.ramp&&d.rails&&!d.pier;
+ const accessible=!customPlan?.issue&&d.length>=16&&d.width>=m.requiredWidth&&d.height>=2.5&&d.ramp&&d.rails&&!d.pier;
  const capacity=m.span>m.maxSpan?Math.floor(m.rating*m.maxSpan/m.span*.45):m.rating;
  let peak=0,collapseAt:number|null=null;
  for(const t of [...new Set(events.map(e=>e.entry+.45))].sort((a,b)=>a-b)){
@@ -102,11 +144,12 @@ export function bridgeLoadScenario(d:BridgeDesign,level:LoadCase='normal'){
  }
  const duration=Math.ceil(collapseAt!==null?collapseAt+7:Math.max(12,...events.map(e=>e.exit+6)));
  const crossed=accessible?events.filter(e=>e.exit<=(collapseAt??Infinity)):[];
- const blocked=accessible?'':d.length<16?'Deck does not reach both banks':d.width<m.requiredWidth?'Deck is too narrow for the selected users':d.height<2.5?'Bridge is too low for the flood':d.pier?'Channel obstruction prevents the flood test':'Complete the ramps and protective rails';
- return {events,capacity,peak,collapseAt,duration,accessible,blocked,crossed,level};
+ const blocked=accessible?'':customPlan?.issue?customPlan.issue:d.length<16?'Deck does not reach both banks':d.width<m.requiredWidth?'Deck is too narrow for the selected users':d.height<2.5?'Bridge is too low for the flood':d.pier?'Channel obstruction prevents the flood test':'Complete the ramps and protective rails';
+ return {events,capacity,peak,collapseAt,duration,accessible,blocked,crossed,level,customIssue:customPlan?.issue??'',togetherAt:customPlan?.togetherAt??null,plannedLoad:customPlan?.plannedLoad??peak};
 }
 export type BridgeLoadScenario=ReturnType<typeof bridgeLoadScenario>;
-export function bridgeLoadAt(s:BridgeLoadScenario,t:number){return s.accessible?s.events.filter(e=>e.entry<=Math.min(t,s.collapseAt??Infinity)&&e.exit>Math.min(t,s.collapseAt??Infinity)).reduce((n,e)=>n+e.load,0):0;}
+export function bridgeOnDeck(s:BridgeLoadScenario,t:number){return s.accessible?s.events.filter(e=>e.entry<=Math.min(t,s.collapseAt??Infinity)&&e.exit>Math.min(t,s.collapseAt??Infinity)):[];}
+export function bridgeLoadAt(s:BridgeLoadScenario,t:number){return bridgeOnDeck(s,t).reduce((n,e)=>n+e.load,0);}
 export function bridgeWaterAt(t:number,duration:number){const u=Math.max(0,Math.min(1,(t/duration-.12)/.5));return normalWater+(floodWater-normalWater)*u*u*(3-2*u);}
 export function bridgeDeckY(d:BridgeDesign,x:number){const a=Math.abs(x)-d.length/2;if(a<=0)return d.height+.11;if(d.ramp&&a<4)return bridgeBank+(d.height+.11-bridgeBank)*(1-a/4);return bridgeBank;}
 // A deterministic classroom visual model, not a structural engineering solver.
