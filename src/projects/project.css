@@ -31,3 +31,5 @@
 @media print{.problem-project.project-session{position:static;height:auto;overflow:visible;display:block}.project-session .project-workspace{display:block;overflow:visible}.project-session .project-work{overflow:visible}.project-topbar,.project-drawer,.project-session .project-stage-title,.project-playback{display:none!important}}
 
 @media screen{html:has(.project-session),body:has(.project-session){overflow:hidden;overscroll-behavior:none}}
+
+.project-load-hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 12px;margin:8px 0;background:#e6f4ef;border:1px solid #b5d9ca;color:#174e42;border-radius:8px;font-size:14px}.project-load-hud.failed{background:#aa2924;color:#fff;border-color:#7b211b}.project-load-hud span{font-size:13px}.project-callout select{display:block;width:100%;min-height:42px;font:inherit;margin:5px 0 8px;border:1px solid #afc8d1;border-radius:7px;background:white;color:#18364a;padding:6px}.project-callout button+button{margin-left:6px}

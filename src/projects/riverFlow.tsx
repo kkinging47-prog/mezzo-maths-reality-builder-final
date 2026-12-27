@@ -4,7 +4,7 @@ import * as T from 'three';
 import {useVisualQuality} from '../vr/visualQuality';
 import {riverFlow,siteActorBudget} from './bridgeSiteLife';
 // Two animated procedural currents plus a single instanced trail mesh. No external textures or reflection render targets.
-export function FlowingRiver({flood}:{flood:boolean}){
+export function FlowingRiver({flood,water=flood?1.98:.5}:{flood:boolean;water?:number}){
  const quality=useVisualQuality(),count=siteActorBudget(quality).foam,ref=useRef<T.InstancedMesh>(null),scratch=useMemo(()=>new T.Object3D(),[]);
  const mat=useMemo(()=>new T.ShaderMaterial({uniforms:{uTime:{value:0},uFlood:{value:0}},vertexShader:`
  varying vec2 vFlow;uniform float uTime;uniform float uFlood;
@@ -21,6 +21,6 @@ export function FlowingRiver({flood}:{flood:boolean}){
  #include <colorspace_fragment>
  }`}),[]);
  useEffect(()=>()=>mat.dispose(),[mat]);
- useFrame(({clock})=>{const t=clock.elapsedTime;mat.uniforms.uTime.value=t;mat.uniforms.uFlood.value=flood?1:0;const m=ref.current;if(!m)return;for(let i=0;i<count;i++){const f=riverFlow(t,i,flood);scratch.position.set(f.x,f.y,f.z);scratch.rotation.set(0,Math.sin(f.z*.24+i)*.10,0);scratch.scale.set(f.width,.013,f.length);scratch.updateMatrix();m.setMatrixAt(i,scratch.matrix)}m.instanceMatrix.needsUpdate=true});
- return <group><mesh position={[0,flood?1.98:.45,0]} rotation={[-Math.PI/2,0,0]} material={mat}><planeGeometry args={[12,54,18,56]}/></mesh><instancedMesh key={count} ref={ref} args={[undefined,undefined,count]} frustumCulled={false}><boxGeometry/><meshBasicMaterial color={flood?'#d5e3d5':'#cde1d7'} transparent opacity={.48} depthWrite={false}/></instancedMesh></group>
+ useFrame(({clock})=>{const t=clock.elapsedTime;mat.uniforms.uTime.value=t;mat.uniforms.uFlood.value=flood?1:0;const m=ref.current;if(!m)return;for(let i=0;i<count;i++){const f=riverFlow(t,i,flood);scratch.position.set(f.x*(1+Math.max(0,(water-.75)/1.25)/3),water+.027+Math.sin(f.z*.74+t*2+i)*.012,f.z);scratch.rotation.set(0,Math.sin(f.z*.24+i)*.10,0);scratch.scale.set(f.width,.013,f.length);scratch.updateMatrix();m.setMatrixAt(i,scratch.matrix)}m.instanceMatrix.needsUpdate=true});
+ return <group><mesh position={[0,water,0]} scale={[1+Math.max(0,(water-.75)/1.25)/3,1,1]} rotation={[-Math.PI/2,0,0]} material={mat}><planeGeometry args={[12,54,18,56]}/></mesh><instancedMesh key={count} ref={ref} args={[undefined,undefined,count]} frustumCulled={false}><boxGeometry/><meshBasicMaterial color={flood?'#d5e3d5':'#cde1d7'} transparent opacity={.48} depthWrite={false}/></instancedMesh></group>
 }

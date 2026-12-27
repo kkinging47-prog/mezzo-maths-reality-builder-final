@@ -58,7 +58,7 @@ for(const mission of ['parking','bridge']){
  while(state.stage===0){await act({kind:'answer',stage:0,question:state.question,choice:sim.tasks(mission,0,state.design)[state.question].correct})}
  await act({kind:'inspect',index:0});await act({kind:'inspect',index:1});await act({kind:'survey'});
  while(state.stage===1){await act({kind:'answer',stage:1,question:state.question,choice:sim.tasks(mission,1,state.design)[state.question].correct})}
- const design=mission==='parking'?{...sim.startParking,aisle:6,walkway:1.5,gate:true,accessible:true}:{...sim.startBridge,type:'truss',length:16,width:2,height:2.5,pier:false,rails:true,ramp:true};
+ const design=mission==='parking'?{...sim.startParking,aisle:6,walkway:1.5,gate:true,accessible:true}:{...sim.startBridge,purpose:'mixed',strength:'heavy',type:'truss',length:16,width:6,height:2.5,pier:false,rails:true,ramp:true};
  for(const [field,value] of Object.entries(design))await act({kind:'design',field,value});
  for(const stage of [2,3])while(state.stage===stage)await act({kind:'answer',stage,question:state.question,choice:sim.tasks(mission,stage,state.design)[state.question].correct});
  for(let i=0;i<4;i++)await act({kind:'build'});assert.equal(state.buildStep,4);assert.equal(state.stage,5);

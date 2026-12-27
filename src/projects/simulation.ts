@@ -1,6 +1,9 @@
 export type Mission='parking'|'bridge';
 export type ParkingDesign={angle:45|60|90;bayWidth:number;aisle:number;walkway:number;gate:boolean;accessible:boolean};
-export type BridgeDesign={type:'beam'|'truss'|'arch';width:number;length:number;height:number;pier:boolean;rails:boolean;ramp:boolean};
+export type BridgePurpose='pedestrian'|'car'|'truck'|'mixed';
+export type BridgeStrength='standard'|'reinforced'|'heavy';
+export type LoadCase='normal'|'peak'|'overload';
+export type BridgeDesign={purpose?:BridgePurpose;strength?:BridgeStrength;type:'beam'|'truss'|'arch';width:number;length:number;height:number;pier:boolean;rails:boolean;ramp:boolean};
 export type Design=ParkingDesign|BridgeDesign;
 export type Task={prompt:string;choices:string[];correct:number;explain:string;lab:string};
 export type TestCheck={label:string;pass:boolean;detail:string};
@@ -8,7 +11,7 @@ export const stages=['Investigate','Survey','Design','Budget','Construct','Test'
 export const parkingSite={length:40,width:25,demand:18,budget:50000,margin:3,carLength:5};
 export const bridgeSite={river:12,setback:2,flood:2,demand:16,budget:65000};
 export const startParking:ParkingDesign={angle:90,bayWidth:2.5,aisle:5,walkway:1,gate:false,accessible:false};
-export const startBridge:BridgeDesign={type:'beam',width:1.5,length:14,height:2,pier:true,rails:false,ramp:false};
+export const startBridge:BridgeDesign={purpose:'pedestrian',strength:'standard',type:'beam',width:1.5,length:14,height:2,pier:true,rails:false,ramp:false};
 export const initial=(m:Mission):Design=>m==='parking'?{...startParking}:{...startBridge};
 export function isParking(d:Design):d is ParkingDesign{return 'angle' in d}
 export const money=(n:number)=>'GH¢'+n.toLocaleString('en-GH');
@@ -38,11 +41,15 @@ export function parkingSlots(d:ParkingDesign):Slot[]{
  for(let i=0;i<n;i++){const accessible=row===0&&d.accessible&&i<2;const pitch=m.pitch+(accessible?.8/(Math.sin(d.angle*Math.PI/180)):0);slots.push({x:x+pitch/2,z:(row===0?-1:1)*(d.aisle/2+(row===0?m.wideDepth:m.depth)/2),angle:(90-d.angle)*(row===0?1:-1),accessible,row,width:d.bayWidth+(accessible?.8:0)});x+=pitch}
  }return slots;
 }
+export const bridgeUses={pedestrian:{label:'Pedestrians only',width:2,load:16,budget:65000},car:{label:'Cars only',width:3,load:18,budget:130000},truck:{label:'Cargo trucks only',width:4,load:90,budget:220000},mixed:{label:'People, cars & trucks',width:6,load:106,budget:270000}} as const;
+export const strengthOptions={standard:{label:'Standard',factor:1,cost:0,span:0},reinforced:{label:'Reinforced',factor:3,cost:18000,span:2},heavy:{label:'Heavy-duty',factor:6,cost:38000,span:4}} as const;
+export const bridgeBank=2.35,normalWater=.5,floodWater=2;
 export function bridgeMetrics(d:BridgeDesign){
  const profile={beam:{span:8,rating:10,base:9000},truss:{span:18,rating:24,base:18000},arch:{span:16,rating:22,base:19500}}[d.type];
+ const use=bridgeUses[d.purpose??'pedestrian'],strength=strengthOptions[d.strength??'standard'];
  const deckArea=d.length*d.width,clearance=d.height-bridgeSite.flood,span=d.length/(d.pier?2:1),planks=Math.ceil(d.length/.5-1e-8);
- const cost=Math.round(deckArea*550+profile.base+12000+(d.pier?4000:0)+(d.rails?d.length*2*200:0)+(d.ramp?4500:0)+Math.max(0,d.height-1.5)*1600);
- return {deckArea,clearance,span,maxSpan:profile.span,rating:profile.rating,planks,cost,remaining:bridgeSite.budget-cost};
+ const cost=Math.round(deckArea*550+profile.base+12000+(d.pier?4000:0)+(d.rails?d.length*2*200:0)+(d.ramp?4500:0)+Math.max(0,d.height-1.5)*1600+strength.cost);
+ return {deckArea,clearance,span,maxSpan:profile.span+strength.span,rating:profile.rating*strength.factor,planks,cost,remaining:use.budget-cost,budget:use.budget,requiredWidth:use.width,targetLoad:use.load};
 }
 export function evaluateParking(d:ParkingDesign){
  const m=parkingMetrics(d),checks:TestCheck[]=[
@@ -75,18 +82,58 @@ export function vehiclePosition(e:VehicleEvent,t:number,d:ParkingDesign):{x:numb
  if(p<.67)return{x:-22+(slot.x+22)*p/.67,z:0,rotation:90};
  const k=(p-.67)/.33;return {x:slot.x,z:sign*Math.abs(slot.z)*k,rotation:90+(slot.angle-90)*k};
 }
+export type BridgeActor={id:number;kind:'person'|'car'|'truck';entry:number;exit:number;load:number;z:number;speed:number};
+export function bridgeLoadScenario(d:BridgeDesign,level:LoadCase='normal'){
+ const m=bridgeMetrics(d),purpose=d.purpose??'pedestrian',people=purpose==='pedestrian'||purpose==='mixed',cars=purpose==='car'||purpose==='mixed',trucks=purpose==='truck'||purpose==='mixed';
+ const events:BridgeActor[]=[],count=level==='normal'?16:level==='peak'?24:40,spacing=level==='normal'?.65:level==='peak'?.48:.28;
+ const add=(kind:BridgeActor['kind'],entry:number,load:number,z:number,speed:number)=>{events.push({id:events.length,kind,entry,exit:entry+d.length/speed,load,z,speed});};
+ if(people)for(let i=0;i<count;i++)add('person',6+i*spacing,1,purpose==='mixed'?d.width/2-.65-(i%2)*.65:(i%2===0?-.33:.33),1.2);
+ const roadZ=purpose==='mixed'?-.9:0;
+ let next=6;
+ if(trucks){next=people?6+(count-1)*spacing+.05:6;add('truck',next,level==='normal'?90:level==='peak'?115:200,roadZ,2.1);next+=d.length/2.1+11;}
+ if(cars){add('car',next,level==='normal'?18:level==='peak'?28:65,roadZ,2.6);add('car',next+d.length/2.6+11,level==='normal'?18:level==='peak'?28:65,roadZ,2.6);}
+ // Geometry determines access. Span weakness reduces the illustrative load rating.
+ const accessible=d.length>=16&&d.width>=m.requiredWidth&&d.height>=2.5&&d.ramp&&d.rails&&!d.pier;
+ const capacity=m.span>m.maxSpan?Math.floor(m.rating*m.maxSpan/m.span*.45):m.rating;
+ let peak=0,collapseAt:number|null=null;
+ for(const t of [...new Set(events.map(e=>e.entry+.45))].sort((a,b)=>a-b)){
+  const load=events.filter(e=>e.entry<=t&&e.exit>t).reduce((sum,e)=>sum+e.load,0);peak=Math.max(peak,load);
+  if(accessible&&collapseAt===null&&load>capacity)collapseAt=t;
+ }
+ const duration=Math.ceil(collapseAt!==null?collapseAt+7:Math.max(12,...events.map(e=>e.exit+6)));
+ const crossed=accessible?events.filter(e=>e.exit<=(collapseAt??Infinity)):[];
+ const blocked=accessible?'':d.length<16?'Deck does not reach both banks':d.width<m.requiredWidth?'Deck is too narrow for the selected users':d.height<2.5?'Bridge is too low for the flood':d.pier?'Channel obstruction prevents the flood test':'Complete the ramps and protective rails';
+ return {events,capacity,peak,collapseAt,duration,accessible,blocked,crossed,level};
+}
+export type BridgeLoadScenario=ReturnType<typeof bridgeLoadScenario>;
+export function bridgeLoadAt(s:BridgeLoadScenario,t:number){return s.accessible?s.events.filter(e=>e.entry<=Math.min(t,s.collapseAt??Infinity)&&e.exit>Math.min(t,s.collapseAt??Infinity)).reduce((n,e)=>n+e.load,0):0;}
+export function bridgeWaterAt(t:number,duration:number){const u=Math.max(0,Math.min(1,(t/duration-.12)/.5));return normalWater+(floodWater-normalWater)*u*u*(3-2*u);}
+export function bridgeDeckY(d:BridgeDesign,x:number){const a=Math.abs(x)-d.length/2;if(a<=0)return d.height+.11;if(d.ramp&&a<4)return bridgeBank+(d.height+.11-bridgeBank)*(1-a/4);return bridgeBank;}
+export function bridgeActorPose(d:BridgeDesign,s:BridgeLoadScenario,e:BridgeActor,t:number){
+ const half=d.length/2,fall=s.collapseAt!==null&&t>=s.collapseAt,ts=fall?s.collapseAt!:t,local=ts-e.entry;
+ if(local< -6||local>(e.exit-e.entry)+6)return null;
+ const length=e.kind==='truck'?6.5:e.kind==='car'?4.2:.5;
+ let x=local<0?-half+local*e.speed:Math.min(half+6*e.speed,-half+local*e.speed);
+ if(!s.accessible)x=Math.min(x,-half-4-length/2);
+ if(fall&&x< -half)return null;
+ if(fall&&x>half)return null;
+ let y=bridgeDeckY(d,x),tilt=0;
+ if(fall){const u=Math.min(1,(t-s.collapseAt!)/3);if(e.kind==='person'&&u>.32)return null;y-=Math.min(y-.08,u*u*(d.height+1));tilt=(x<0?-1:1)*u*.7;}
+ else tilt=Math.atan2(bridgeDeckY(d,x+.2)-bridgeDeckY(d,x-.2),.4);
+ return {x,y,z:e.z,tilt,moving:s.accessible&&!fall,fall};
+}
 export function evaluateBridge(d:BridgeDesign){
- const m=bridgeMetrics(d);const checks:TestCheck[]=[
+ const m=bridgeMetrics(d),scenario=bridgeLoadScenario(d);const checks:TestCheck[]=[
  {label:'Connect both banks',pass:d.length>=bridgeSite.river+2*bridgeSite.setback,detail:d.length+' m deck; 16 m minimum'},
  {label:'Span within model rating',pass:m.span<=m.maxSpan,detail:round(m.span)+' m per span; '+m.maxSpan+' m fictional rating'},
- {label:'Peak pedestrian demand',pass:m.rating>=bridgeSite.demand&&d.width>=2,detail:m.rating+' simulated persons; '+d.width+' m deck'},
+ {label:'Selected users and load',pass:scenario.capacity>=m.targetLoad&&d.width>=m.requiredWidth&&scenario.collapseAt===null,detail:scenario.capacity+' model units / '+m.targetLoad+' required; '+d.width+' m deck / '+m.requiredWidth+' m target'},
  {label:'Flood clearance',pass:m.clearance>=.5,detail:round(m.clearance)+' m above simulated flood level; target 0.5 m'},
  {label:'Unobstructed flood channel',pass:!d.pier,detail:d.pier?'Central pier obstructs this scenario’s flood channel':'No support in channel'},
  {label:'Protected, accessible crossing',pass:d.rails&&d.ramp,detail:(d.rails?'Rails installed':'Rails missing')+' · '+(d.ramp?'Approach ramps':'No ramps')},
- {label:'Community budget',pass:m.remaining>=0,detail:money(m.cost)+' of '+money(bridgeSite.budget)}];
+ {label:'Community budget',pass:m.remaining>=0,detail:money(m.cost)+' of '+money(m.budget)}];
  const traversable=checks.slice(0,6).every(c=>c.pass);
  const crossings=Array.from({length:bridgeSite.demand},(_,i)=>({id:i,arrival:i*1.5,end:i*1.5+d.length/1.2}));
- return {checks,pass:checks.every(c=>c.pass),traversable,crossings,crossed:traversable?bridgeSite.demand:0,duration:Math.ceil(crossings[crossings.length-1].end)+1};
+ return {checks,pass:checks.every(c=>c.pass),scenario,traversable,crossings,crossed:traversable?(d.purpose&&d.purpose!=='pedestrian'?scenario.crossed.length:bridgeSite.demand):0,duration:Math.ceil(crossings[crossings.length-1].end)+1};
 }
 function choice(prompt:string,choices:string[],correct:number,explain:string,lab:string):Task{return{prompt,choices,correct,explain,lab}}
 function numeric(prompt:string,answer:number,wrong:number[],explain:string,lab:string,unit=''):Task{
@@ -108,16 +155,16 @@ export function tasks(m:Mission,stage:number,d:Design):Task[]{
  }else{
  const x=bridgeMetrics(d);
  switch(stage){
- case 0:return [choice('Why do the two communities need a bridge?',['The stream is decorative','They need reliable access to school and the market without crossing water','They need more trees','They want to remove the river'],1,'The crossing must keep people connected during rain.','topic=modelling'),choice('Which condition must be investigated before selecting a design?',['Only the paint colour','Just the cost of timber','River width, flood levels and expected pedestrian demand','The size of the school bell'],2,'The physical site and users determine the design criteria.','topic=geometry')];
+ case 0:return [choice('Why do the two communities need a bridge?',['The stream is decorative','They need reliable access to school and the market without crossing water','They need more trees','They want to remove the river'],1,'The crossing must keep people connected during rain.','topic=modelling'),choice('Which condition must be investigated before selecting a design?',['Only the paint colour','Just the cost of timber','River width, flood levels and expected users and loads','The size of the school bell'],2,'The physical site and users determine the design criteria.','topic=geometry')];
  case 1:return [numeric('The river is 12 m wide. Add 2 m of bank setback on each side. What minimum deck length is required?',16,[12,14,24],'12 + 2 + 2 = 16 m.','grade=2&lesson=g2-addition','m'),numeric('Water rises from 0.5 m to the 2 m flood mark. By how much does the depth rise?',1.5,[2.5,2,.5],'2 − 0.5 = 1.5 m.','grade=2&lesson=g2-difference','m')];
  case 2:return [numeric('Calculate the deck area of your proposed '+d.length+' m × '+d.width+' m bridge.',x.deckArea,[d.length+d.width,2*x.deckArea,x.deckArea+4],'Area = length × width.','grade=5&lesson=g5-area','m²'),numeric('What is the clearance above the modelled 2 m flood level?',x.clearance,[d.height,2,x.clearance+1],'Deck height − flood level.','topic=trigonometry','m')];
  case 3:return [numeric('Deck sections are 0.5 m long. How many sections are needed along the span?',x.planks,[d.length,x.planks+4,x.planks-2],'Round up length ÷ 0.5.','grade=3&lesson=g3-sharing','sections'),numeric('Find the total construction cost from the itemised estimate.',x.cost,[x.cost-12000,x.cost+4500,65000],'Add deck, structure, bank supports, selected features and elevation cost.','grade=4&lesson=g4-money','GH¢')];
- case 6:return [numeric('After the peak group of 16, how many unused person places remain in the model’s load rating?',x.rating-16,[x.rating,16,x.rating-12],'Fictional rating minus peak group size.','grade=2&lesson=g2-difference','persons'),choice('What evidence makes this a better community proposal?',['It has the cheapest deck regardless of flood risk','It meets the modelled span, clearance, demand, access and budget checks','It uses more supports in the river','It is a photograph'],1,'A solution must satisfy multiple constraints, not simply cost.','topic=modelling')];
+ case 6:return [numeric('How many load units remain above the intended design load?',x.rating-x.targetLoad,[x.rating,x.targetLoad,x.rating-x.targetLoad+4],'Fictional rating minus the required load.','grade=2&lesson=g2-difference','units'),choice('What evidence makes this a better community proposal?',['It has the cheapest deck regardless of flood risk','It meets the modelled span, clearance, demand, access and budget checks','It uses more supports in the river','It is a photograph'],1,'A solution must satisfy multiple constraints, not simply cost.','topic=modelling')];
  }
  }
  return [];
 }
-export const budgetRows=(d:Design):[string,number][]=>isParking(d)?[['Paving: 1,000 m² × GH¢32',32000],['Bay markings: '+parkingMetrics(d).capacity+' × GH¢260',parkingMetrics(d).capacity*260],['Walkway: 40 m × '+d.walkway+' m × GH¢45',d.walkway*40*45],['Entry/exit control',d.gate?2600:0],['Accessible bay provision',d.accessible?900:0],['Signs and drainage allowance',1600]]:[['Deck: '+bridgeMetrics(d).deckArea+' m² × GH¢550',bridgeMetrics(d).deckArea*550],['Structure ('+d.type+')',{beam:9000,truss:18000,arch:19500}[d.type]],['Bank supports',12000],['Channel pier',d.pier?4000:0],['Rails: two sides × GH¢200/m',d.rails?d.length*400:0],['Approach ramps',d.ramp?4500:0],['Extra elevation',Math.max(0,d.height-1.5)*1600]];
+export const budgetRows=(d:Design):[string,number][]=>isParking(d)?[['Paving: 1,000 m² × GH¢32',32000],['Bay markings: '+parkingMetrics(d).capacity+' × GH¢260',parkingMetrics(d).capacity*260],['Walkway: 40 m × '+d.walkway+' m × GH¢45',d.walkway*40*45],['Entry/exit control',d.gate?2600:0],['Accessible bay provision',d.accessible?900:0],['Signs and drainage allowance',1600]]:[['Deck: '+bridgeMetrics(d).deckArea+' m² × GH¢550',bridgeMetrics(d).deckArea*550],['Structure ('+d.type+')',{beam:9000,truss:18000,arch:19500}[d.type]],['Bank supports',12000],['Channel pier',d.pier?4000:0],['Rails: two sides × GH¢200/m',d.rails?d.length*400:0],['Approach ramps',d.ramp?4500:0],['Extra elevation',Math.max(0,d.height-1.5)*1600],['Reinforcement',strengthOptions[d.strength??'standard'].cost]];
 export type Progress={stage:number;question:number;design:Design;built:boolean;tested:boolean;passed:boolean;complete:boolean;attempts:number;surveyed:boolean};
 export const newProgress=(m:Mission):Progress=>({stage:0,question:0,design:initial(m),built:false,tested:false,passed:false,complete:false,attempts:0,surveyed:false});
 export function advance(p:Progress,m:Mission,selected:number):Progress{
