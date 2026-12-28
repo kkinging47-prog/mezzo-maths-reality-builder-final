@@ -4,9 +4,12 @@ import {RoundedBox} from '@react-three/drei';
 import * as THREE from 'three';
 import {SiteMaterials,useSurface,useBlockMaterial,Water,Rain,GroundCover,Contact} from './realism';
 import {Car} from './vehicles';
-import {TownGardens,ParkingMachines,ConstructionDust,PlazaLife} from './GameTown';
+import {TownGardens,ConstructionDust,PlazaLife} from './GameTown';
 import {townColor} from './gameWorld';
 import {TownBuilding} from './townAssets';
+import {ConstructionCrew} from './ConstructionCrew';
+import {SiteMachine} from './MachineAssets';
+import {StreetDetails} from './StreetDetails';
 import {CommunityScene} from './communityScene';
 import {ParkingLife,BridgeLife} from './communityActors';
 import {FlowingRiver} from './riverFlow';
@@ -24,7 +27,7 @@ type Vec=[number,number,number];
 function Block({p,s,c,rotation=0}:{p:Vec;s:Vec;c:string;rotation?:number}){const {geometry,material}=useBlockMaterial(c,s);return <mesh position={p} rotation={[0,rotation,0]} scale={s} geometry={geometry} material={material} dispose={null}/>}
 function Line({a,b,th=.11,c='#e8e5d5'}:{a:Vec;b:Vec;th?:number;c?:string}){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz);if(!l)return null;return <mesh position={[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]} rotation={[0,Math.atan2(dx,dz),-Math.asin(dy/l)]}><boxGeometry args={[th,th,l]}/><meshStandardMaterial color={c}/></mesh>}
 function Beam({a,b,c='#49606b',th=.18}:{a:Vec;b:Vec;c?:string;th?:number}){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz);return <mesh position={[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]} rotation={[0,0,Math.atan2(dy,dx)]}><boxGeometry args={[l,th,th]}/><meshStandardMaterial color={c}/></mesh>}
-function House({x,z,w=9,h=3,d=4,color='#dfc396'}:{x:number;z:number;w?:number;h?:number;d?:number;color?:string}){return <TownBuilding spec={{x,z,w,h,d,color,roof:x%3===0?'#397eb1':'#d66a42',kind:w>15?'school':'home'}}/>}
+function House({x,z,w=9,h=3,d=4,color='#dfc396'}:{x:number;z:number;w?:number;h?:number;d?:number;color?:string}){return <TownBuilding spec={{x,z,w,h,d,color,roof:x%3===0?'#397eb1':'#d66a42',kind:w>15?'school':'home',roofStyle:w>15?'gable':Math.abs(x)%3===1?'hip':'gable'}}/>}
 function Tree({x,z,scale=1}:{x:number;z:number;scale?:number}){return <group position={[x,0,z]} scale={scale}><mesh position={[0,1.3,0]}><cylinderGeometry args={[.12,.24,2.6,7]}/><meshStandardMaterial color="#84624e"/></mesh><mesh position={[0,3.15,0]}><icosahedronGeometry args={[1.55,2]}/><meshStandardMaterial color="#46a34b" roughness={1}/></mesh><mesh position={[.8,2.75,.25]}><icosahedronGeometry args={[1.05,1]}/><meshStandardMaterial color="#83c94a" roughness={1}/></mesh>{[-1,1].map((sign,i)=><mesh key={sign} position={[sign*.85,3.45,sign*.7]} scale={[1.1,.85,1.1]}><icosahedronGeometry args={[.94,1]}/><meshStandardMaterial color={i?'#4ba33f':'#6cc04c'} roughness={1}/></mesh>)}</group>}
 function FieldTool({mission,survey,onAim}:{mission:Mission;survey:SurveySession;onAim:(t:'start'|'end')=>void}){
  const m=instruments[mission][survey.index],a=m.start,b=m.end;const v=new THREE.Vector3(...b).sub(new THREE.Vector3(...a)),len=v.length();const center=new THREE.Vector3(...a).addScaledVector(v,.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.clone().normalize());
@@ -49,7 +52,7 @@ function Scene({p,time,loadCase='normal',customLoad,buildStep=4,progress=1,surve
  const parking=useMemo(()=>isParking(d)?evaluateParking(d):null,[d]);
  const bridge=useMemo(()=>!isParking(d)?bridgeLoadScenario(d,loadCase,customLoad):null,[d,loadCase,customLoad]);
  if(plot){const m=parkingMetrics(d),slots=parkingSlots(d);return <group scale={.35}>
- <SiteDetail mission="parking"/><TownGardens mission="parking"/><PlazaLife mission="parking"/><CommunityScene/><ParkingLife timeline={communityTimeline} speaker={communitySpeaker}/>
+ <SiteDetail mission="parking"/><TownGardens mission="parking"/><StreetDetails mission="parking"/><PlazaLife mission="parking"/><CommunityScene/><ParkingLife timeline={communityTimeline} speaker={communitySpeaker}/>
  <Block p={[0,-.045,0]} s={[40,.14,25]} c={showPlan&&part(1)&&factor(1)>=1?'#59636a':'#b59a76'}/>{p.stage===4&&buildStep===1&&progress<1&&<Block p={[-20+20*progress,.03,0]} s={[Math.max(.04,40*progress),.10,25]} c="#59636a"/>}
  <Block p={[0,-.02,15.3]} s={[57,.16,5]} c="#41494e"/>
  <Block p={[0,.04,15.3]} s={[55,.022,.13]} c="#e6c979"/>
@@ -69,7 +72,7 @@ function Scene({p,time,loadCase='normal',customLoad,buildStep=4,progress=1,surve
  {part(3)&&d.walkway>=1.5&&[0,1,2].map(i=><WalkingVisitor key={i} x={-14+i*5} z={-12.5+d.walkway/2} y={.12} i={i}/>)}
  </>:<>{[[-9,1,43],[-6,-1,95],[-2,3,-15],[6,-2,67],[9,4,90],[14,-4,0],[-14,6,20]].map(([x,z,a],i)=><Car key={i} x={x} z={z} angle={a} i={i}/>)}{[0,1,2].map(i=><Person key={i} x={-3+i*2.5} z={5-i*1.5} i={i}/>)}</>}
 
- {p.stage<5&&<Guide mission='parking' index={guide} speaking={speaking} mouth={mouth}/>} {p.stage===4&&progress<1&&<><ParkingMachines step={buildStep} progress={progress}/><ConstructionDust mission='parking' progress={progress} active={buildStep===1}/></>} {survey&&<FieldTool mission='parking' survey={survey} onAim={onAim}/>}
+ {p.stage<5&&<Guide mission='parking' index={guide} speaking={speaking} mouth={mouth}/>} {p.stage===4&&progress<1&&<><SiteMachine step={buildStep} progress={progress}/><ConstructionCrew mission="parking" step={buildStep} progress={progress}/><ConstructionDust mission='parking' progress={progress} active={buildStep===1}/></>} {survey&&<FieldTool mission='parking' survey={survey} onAim={onAim}/>}
  {p.stage===1&&p.surveyed&&<><Line a={[-20,.2,12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><Line a={[20,.2,-12.5]} b={[20,.2,12.5]} c="#f8d575" th={.15}/><group position={[0,1.2,12.5]}><Label text="40 m" size={[4,1]} bg="#a36c24"/></group><group position={[20,1.2,0]} rotation={[0,-Math.PI/2,0]}><Label text="25 m" size={[4,1]} bg="#a36c24"/></group></>}
  </group>}
  const dm=bridgeMetrics(d),water=run?bridgeWaterAt(time,bridge!.duration):.5,flood=water>1.05,frame=bridgeDamageFrame(d,bridge!,run?time:0);const deckColor=(d.purpose??'pedestrian')==='pedestrian'?'#99734e':'#737b7c';
@@ -81,8 +84,8 @@ function Scene({p,time,loadCase='normal',customLoad,buildStep=4,progress=1,surve
  <House x={sign*30} z={-15} w={7} h={3} d={5} color="#c6b397"/><Tree x={sign*10} z={20}/><Tree x={sign*19} z={-20} scale={.85}/><Tree x={sign*35} z={19} scale={.8}/>
  </group></group>)}
  {[-1,1].flatMap(side=>Array.from({length:22},(_,i)=><mesh key={side+':'+i} position={[side*(6.05+Math.sin(i)*.22),.28,-25+i*2.4]} rotation={[.2,i,0]}><dodecahedronGeometry args={[.42+(i%3)*.12,0]}/><meshStandardMaterial color={i%2?'#8f9386':'#a59a82'} roughness={1}/></mesh>))}
- <TownGardens mission="bridge"/><PlazaLife mission="bridge"/><FlowingRiver flood={flood} water={water}/><Rain active={flood}/><group position={[0,2,0]}><GroundCover bridge/></group>
- <ConstructionDust mission="bridge" progress={progress} active={p.stage===4&&buildStep===1&&progress<1}/><group position={[0,2,0]}><BridgeConstructionSite stage={p.stage} built={p.built} step={buildStep} progress={progress} d={d}/></group>
+ <TownGardens mission="bridge"/><StreetDetails mission="bridge"/><PlazaLife mission="bridge"/><FlowingRiver flood={flood} water={water}/><Rain active={flood}/><group position={[0,2,0]}><GroundCover bridge/></group>
+ {p.stage===4&&progress<1&&<ConstructionCrew mission="bridge" step={buildStep} progress={progress}/>}<ConstructionDust mission="bridge" progress={progress} active={p.stage===4&&buildStep===1&&progress<1}/><group position={[0,2,0]}><BridgeConstructionSite stage={p.stage} built={p.built} step={buildStep} progress={progress} d={d}/></group>
 
  {p.built&&[-1,1].map(side=><group key={side} position={[side*(d.length/2+4.4),bridgeBank,0]}>{[-1,1].map(z=><Block key={z} p={[0,.43,z*(d.width/2+.28)]} s={[.22,.86,.23]} c="#dbb34c"/>)}<group position={[0,1.45,side===1?-2.0:2.0]}><Label text={bridgeUses[d.purpose??'pedestrian'].label.toUpperCase()} size={[3.1,.6]} bg="#684d32"/></group></group>)}
  {p.stage<2?<>{[-1,1].flatMap(sign=>[0,1,2].map(i=><WalkingVisitor key={sign+':'+i} x={sign*(9+i*1.1)} y={bridgeBank} z={i*.9} distance={.7} i={i}/>))}</>:<>

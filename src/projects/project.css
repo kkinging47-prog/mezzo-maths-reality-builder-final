@@ -46,3 +46,5 @@
 .project-session .phone-vr-actions{max-height:65px;overflow:auto}
 .town-camera-hint{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);background:#173d43d9;color:white;white-space:nowrap;font-size:12px;font-weight:600;border-radius:14px;padding:5px 10px;pointer-events:none;max-width:96%;overflow:hidden;text-overflow:ellipsis}
 .town-fallback{position:absolute;top:6px;left:6px;right:6px;background:#fff7d9ee;border:1px solid #d6b76a;color:#5a431b;padding:6px 9px;border-radius:7px;z-index:2;font-size:13px}
+
+.construction-caption{position:absolute;bottom:4.5rem;left:50%;transform:translateX(-50%);width:min(86%,23rem);padding:.55rem .75rem;background:#16384be8;color:white;border-radius:.75rem;display:grid;gap:.3rem;font-size:.85rem;text-align:center;pointer-events:none;z-index:3}.construction-caption progress{width:100%;height:.5rem;accent-color:#f4c249}.project-fullscreen .construction-caption{bottom:5rem}@media(max-width:600px){.construction-caption{bottom:3.8rem;font-size:.76rem}}

@@ -9,6 +9,9 @@ const rand=(seed:number)=>()=>{seed=(1664525*seed+1013904223)>>>0;return seed/42
 function texture(kind:Kind){
  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d')!;const r=rand(kinds.indexOf(kind)+33);ctx.fillStyle='#f5f2e9';ctx.fillRect(0,0,128,128);
  for(let i=0;i<1400;i++){const n=kind==='asphalt'?125+Math.floor(r()*125):150+Math.floor(r()*100);ctx.fillStyle='rgba('+n+','+n+','+n+','+(.04+r()*.12)+')';const size=kind==='grass'?1+r()*3:1+r()*1.5;ctx.fillRect(r()*128,r()*128,size,size)}
+ if(kind==='asphalt'){for(let i=0;i<550;i++){const x=r()*128,y=r()*128;ctx.fillStyle=i%3?'rgba(58,63,64,.14)':'rgba(255,255,255,.24)';ctx.fillRect(x,y,.4+r()*1.6,.4+r()*1.4)}}
+ if(kind==='earth'){for(let i=0;i<180;i++){ctx.fillStyle=i%2?'rgba(130,85,50,.10)':'rgba(255,238,202,.18)';ctx.beginPath();ctx.ellipse(r()*128,r()*128,1+r()*3,.5+r()*1.5,r()*Math.PI,0,Math.PI*2);ctx.fill()}}
+ if(kind==='grass'){for(let i=0;i<240;i++){ctx.strokeStyle=i%2?'rgba(54,104,30,.13)':'rgba(233,255,177,.22)';let x=r()*128,y=r()*128;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(r()-.5)*3,y-1-r()*3);ctx.stroke()}}
  if(kind==='roof'){for(let i=0;i<128;i+=8){ctx.fillStyle='#8b8b8b';ctx.fillRect(i,0,1,128);ctx.fillStyle='#f4f4f4';ctx.fillRect(i+1,0,1,128)}}
  if(kind==='timber'){for(let i=0;i<65;i++){ctx.strokeStyle='rgba(84,68,54,'+(.05+r()*.18)+')';ctx.beginPath();const y=r()*128;ctx.moveTo(0,y);ctx.bezierCurveTo(35,y+r()*5,70,y-r()*4,128,y);ctx.stroke()}}
  if(kind==='concrete'){ctx.strokeStyle='#a9a7a1';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(0,64);ctx.lineTo(128,64);ctx.moveTo(64,0);ctx.lineTo(64,128);ctx.stroke()}

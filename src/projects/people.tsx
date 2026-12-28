@@ -10,6 +10,7 @@ import {skinDiffuse} from './skinDiffuse';
 import {capturedWalk} from './mocap';
 import {atlasUV,characterMaterial,type Surface} from './characterMaterials';
 import {Contact} from './realism';
+import type {WorkAction} from './constructionSequence';
 type V=[number,number,number];
 const unit=.105,ground=8.22;
 const point=(x:number,y:number,z:number):V=>[x*unit,(y+ground)*unit,(z-.15)*unit];
@@ -120,7 +121,7 @@ function solveLeg(bs:T.Bone[],side:number,footPath:{z:number;lift:number;pitch:n
  const along=(thighLength*thighLength-shinLength*shinLength+dist*dist)/(2*dist),bend=Math.sqrt(Math.max(0,thighLength*thighLength-along*along)),knee=dir.clone().multiplyScalar(along).addScaledVector(pole,bend),actual=dir.clone().multiplyScalar(dist);
  const thigh=align(legRest[side],knee),shinQ=align(shinRest[side],actual.sub(knee).applyQuaternion(thigh.clone().invert()));bs[leg].quaternion.copy(thigh);bs[shin].quaternion.copy(shinQ);bs[foot].quaternion.copy(shinQ.clone().invert().multiply(thigh.clone().invert()));bs[foot].rotateX(footPath.pitch)
 }
-export function poseCharacter(bs:T.Bone[],t:number,i:number,moving:boolean,talking:boolean,worker:boolean,speaking:boolean,mouth:number,look=0,speed=1.2,signal=false){
+export function poseCharacter(bs:T.Bone[],t:number,i:number,moving:boolean,talking:boolean,worker:boolean,speaking:boolean,mouth:number,look=0,speed=1.2,signal=false,work?:WorkAction){
  const period=T.MathUtils.clamp(1.18-(speed-.9)*.12,.88,1.4),walk=t/period*2*Math.PI+i*.4,wave=Math.sin(walk),breath=Math.sin(t*1.7+i),gesture=Math.sin(t*2.4+i),beat=Math.sin(t*1.31+i*.7),capture=moving?capturedWalk(t+i*.07,speed):null,bob=moving?-.035+(capture?.[4]??0)*.020:breath*.004;
  bs[0].position.copy(offsets[0]);bs[0].position.y+=bob;bs[0].position.x=moving?wave*.013:beat*.015;bs[0].rotation.y=moving?wave*.058:beat*.024;
  bs[1].rotation.set(moving?.055:worker?.09:talking?-.015+beat*.018:0,moving?-wave*.076:gesture*.035,moving?wave*.025:breath*.012);
@@ -129,6 +130,17 @@ export function poseCharacter(bs:T.Bone[],t:number,i:number,moving:boolean,talki
  const worldTarget=new T.Vector3(sign*(.08+gest*.15),-1,worker?.70+.40*Math.sin(t*3.1+side*1.7):moving?Math.tan(Math.max(-.5,Math.min(.65,capture?.[side*2+1]??0))):talking?gest*.95:.08).normalize().applyQuaternion(upper.clone().invert());bs[fore].quaternion.copy(align(foreRest[side],worldTarget));bs[hand].rotation.set(worker?-.12+Math.sin(t*3.1+side)*.09:talking?gesture*.12:0,sign*(.06+gest*.14),gest*.10);
  if(signal&&side===1){const wave=Math.sin(t*4)*.12;const raised=align(armRest[side],new T.Vector3(.65,.10,.66));bs[arm].quaternion.copy(raised);bs[fore].quaternion.copy(align(foreRest[side],new T.Vector3(.12,.82,.16+wave).applyQuaternion(raised.clone().invert())));}
  solveLeg(bs,side,moving?gaitFoot(t+i*.07,side,speed):{z:side===i%2?.055:-.032,lift:0,pitch:0},bob)}
+ // Task-specific upper-body poses. Existing planted foot IK remains in effect.
+ if(work){
+  const swing=Math.sin(t*4.8),bend=work==='dig'? .32+.15*swing:work==='hammer'?.13:work==='paint'?.24:work==='inspect'?.14:.04;
+  bs[1].rotation.x=bend;
+  for(let side=0;side<2;side++){const sign=side?1:-1,arm=side?6:4,fore=arm+1;
+   const target=work==='carry'?new T.Vector3(sign*.25,-.55,.7):work==='dig'?new T.Vector3(sign*.25,-.85,.45+.16*swing):work==='hammer'&&side?new T.Vector3(.25,-.34+.75*swing,.82):work==='paint'?new T.Vector3(sign*.22,-.95,.38):work==='signal'&&side?new T.Vector3(.65,.65,.55):new T.Vector3(sign*.28,-.85,.25);
+   const upper=align(armRest[side],target);bs[arm].quaternion.copy(upper);
+   const lower=work==='carry'?new T.Vector3(-sign*.2,.12,.95):work==='hammer'&&side?new T.Vector3(.05,.35+.55*swing,.71):work==='signal'&&side?new T.Vector3(.1,.9,.25):work==='inspect'?new T.Vector3(-sign*.2,.28,.85):new T.Vector3(-sign*.13,-.75,.5);
+   bs[fore].quaternion.copy(align(foreRest[side],lower.applyQuaternion(upper.clone().invert())));
+  }
+ }
  bs[2].rotation.set(talking?-.035+beat*.037:worker?.12:breath*.013,look,talking?gesture*.027:0);
  const viseme=T.MathUtils.clamp(mouth,0,1),syllable=.69+.31*Math.sin(t*12.1+Math.sin(t*3.2)),open=speaking?(.025+.118*viseme)*syllable:0;bs[3].rotation.x=-open;
  // Irregular blink intervals, paired upper/lower lids and small independent eye saccades.
@@ -138,12 +150,14 @@ export function poseCharacter(bs:T.Bone[],t:number,i:number,moving:boolean,talki
  const glance=Math.sin(t*.97+i)+.28*Math.sin(t*2.7+i),eyeYaw=T.MathUtils.clamp(look*.20+glance*.073,-.20,.20);for(const n of [22,23])bs[n].rotation.set((worker?.10:0)+.025*Math.sin(t*1.38+i),eyeYaw,0);
  const expression=talking?(speaking?.48+.32*gesture:.24):.09,raise=(talking?.005+.004*beat:0);for(const n of [18,19]){bs[n].position.copy(offsets[n]);bs[n].position.y+=.005*expression+raise*(n===18?1:.75)}for(const n of [20,21]){bs[n].position.copy(offsets[n]);bs[n].position.y+=.007*expression-.004*open;bs[n].position.x+=(n===20?-1:1)*(.005*expression-.0015*viseme)}
 }
-export type CharacterActivity={moving:boolean;talking?:boolean;signal?:boolean;speaking?:boolean;time?:number;speed?:number};
-export function Person({x,y=0,z,i=0,moving=false,talking=false,worker=false,rotation=0,speaking=false,mouth=0,detail,phase,female=false,speed=1.2,activity,ambient=false}:{x:number;y?:number;z:number;i?:number;moving?:boolean;talking?:boolean;worker?:boolean;rotation?:number;speaking?:boolean;mouth?:number;detail?:boolean;phase?:number;female?:boolean;speed?:number;activity?:(t:number)=>CharacterActivity;ambient?:boolean}){
+export type CharacterActivity={moving:boolean;talking?:boolean;signal?:boolean;speaking?:boolean;time?:number;speed?:number;work?:WorkAction};
+export function Person({x,y=0,z,i=0,moving=false,talking=false,worker=false,rotation=0,speaking=false,mouth=0,detail,phase,female=false,speed=1.2,activity,ambient=false,handAnchor}:{x:number;y?:number;z:number;i?:number;moving?:boolean;talking?:boolean;worker?:boolean;rotation?:number;speaking?:boolean;mouth?:number;detail?:boolean;phase?:number;female?:boolean;speed?:number;activity?:(t:number)=>CharacterActivity;ambient?:boolean;handAnchor?:{current:T.Mesh|null}}){
  const quality=useVisualQuality(),high=detail??quality!=='performance';
  const model=useMemo(()=>{const bs=skeleton();const mesh=new T.SkinnedMesh(stylizedGeometry(i,worker,high,female),townPersonMaterial);mesh.add(bs[0]);mesh.bind(new T.Skeleton(bs));mesh.frustumCulled=false;return {mesh,bs}},[i,worker,high,female]);
- useEffect(()=>()=>model.mesh.skeleton.dispose(),[model]);const r=useRef<T.Group>(null),smoothMouth=useRef(0),smoothLook=useRef(0),world=useMemo(()=>new T.Vector3(),[]),lastPose=useRef(-1);
- useFrame(({clock,camera},delta)=>{const raw=phase===undefined?clock.elapsedTime:phase;if(ambient){if(raw-lastPose.current<(quality==='performance'?1/12:1/20)&&raw>=lastPose.current)return;lastPose.current=raw}const a=activity?.(raw),t=a?.time??raw,move=a?.moving??moving,talk=a?.talking??talking,voice=a?.speaking??speaking;let look=Math.sin(t*.65+i)*.065;if(talk&&r.current&&!ambient){r.current.getWorldPosition(world);world.subVectors(camera.position,world);const yaw=Math.atan2(world.x,world.z)-r.current.rotation.y;look=T.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.65,.65)}smoothMouth.current=T.MathUtils.damp(smoothMouth.current,voice?(a?.speaking?.62:mouth):0,13,Math.min(delta,.1));smoothLook.current=T.MathUtils.damp(smoothLook.current,look,8,Math.min(delta,.1));poseCharacter(model.bs,t,i,move,talk,worker,voice,smoothMouth.current,smoothLook.current,a?.speed??speed,a?.signal);model.bs[2].scale.setScalar(1.02)});
+ useEffect(()=>()=>model.mesh.skeleton.dispose(),[model]);const r=useRef<T.Group>(null),smoothMouth=useRef(0),smoothLook=useRef(0),world=useMemo(()=>new T.Vector3(),[]),handPosition=useMemo(()=>new T.Vector3(),[]),otherHand=useMemo(()=>new T.Vector3(),[]),lastPose=useRef(-1);
+ useFrame(({clock,camera},delta)=>{const raw=phase===undefined?clock.elapsedTime:phase;if(ambient){if(raw-lastPose.current<(quality==='performance'?1/12:1/20)&&raw>=lastPose.current)return;lastPose.current=raw}const a=activity?.(raw),t=a?.time??raw,move=a?.moving??moving,talk=a?.talking??talking,voice=a?.speaking??speaking;let look=Math.sin(t*.65+i)*.065;if(talk&&r.current&&!ambient){r.current.getWorldPosition(world);world.subVectors(camera.position,world);const yaw=Math.atan2(world.x,world.z)-r.current.rotation.y;look=T.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.65,.65)}smoothMouth.current=T.MathUtils.damp(smoothMouth.current,voice?(a?.speaking?.62:mouth):0,13,Math.min(delta,.1));smoothLook.current=T.MathUtils.damp(smoothLook.current,look,8,Math.min(delta,.1));poseCharacter(model.bs,t,i,move,talk,worker,voice,smoothMouth.current,smoothLook.current,a?.speed??speed,a?.signal,a?.work);model.bs[2].scale.setScalar(1.02);
+ if(handAnchor?.current?.parent&&a?.work){const tool=handAnchor.current;model.mesh.updateWorldMatrix(true,true);model.bs[17].getWorldPosition(handPosition);if(a.work==='carry'||a.work==='inspect'){model.bs[16].getWorldPosition(otherHand);handPosition.lerp(otherHand,.5)}tool.parent?.worldToLocal(handPosition);tool.position.copy(handPosition);tool.position.z+=a.work==='carry'?.09:.035;tool.position.y-=a.work==='carry'?.10:0;tool.rotation.x=a.work==='hammer'?Math.sin(t*4.8)*.6:0}
+ });
  return <group ref={r} position={[x,y,z]} rotation={[0,moving?Math.PI/2:rotation,0]} scale={[(female?.91:1)+((i%3)-1)*.045,(female?.89:.94)+(i%5)*.025,1+((i%3)-1)*.035]}><Contact x={0} z={0} y={.012} w={.43} l={.44}/><primitive object={model.mesh} dispose={null}/></group>
 }
 export {skeleton as characterSkeleton};

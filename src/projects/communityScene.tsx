@@ -32,7 +32,7 @@ for(const sign of [-1,1]){
  for(const x of [25,44,57])for(const z of [-6.3,6.3]){box([sign*x,2,z],[.14,4,.14],'#6b7777');box([sign*x,3.98,z-Math.sign(z)*.42],[.55,.12,.8],'#e1e4d9')}
 }
 const buildings:BuildingSpec[]=[];
-function house(x:number,z:number,w:number,h:number,d:number,color:string,roof:string,front:number){buildings.push({x,z,w,h,d,color,roof,front,kind:z===8.4?'shop':'home'});}
+function house(x:number,z:number,w:number,h:number,d:number,color:string,roof:string,front:number){buildings.push({x,z,w,h,d,color,roof,front,kind:z===8.4?'shop':'home',roofStyle:z===8.4?'flat':Math.abs(x)%3===1?'hip':'gable'});}
 for(const side of [-1,1]){
  for(const [i,x] of [26,46,56].entries()){
   house(side*x,-11,7,3.1+(i%2)*.7,6,['#d4b58c','#dfd1b1','#b7b99f'][i],['#8d5440','#777f82','#a56b48'][i],1);

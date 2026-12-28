@@ -27,3 +27,5 @@ V16: original procedural load-dependent deck deformation, segmented member fract
 V18 Living Worlds: original procedural Mezzo town gardens, landscaping, rounded school/community architecture, construction machinery styling, material palette and effects. No purchased or externally downloaded V18 assets. Existing credited CC0 character assets retained.
 
 V19: original Mezzo stylised game buildings, gable roofs, shop and school details, rounded skeletal character meshes, vehicle geometry refinements, animated civic fountain and river highlights. Existing credited motion data retained. Models generated locally and batched with mobile detail tiers; no purchased asset, external API or copied game artwork.
+
+V20: original local stylised grader/roller, line marker, loader and utility truck geometry, articulated crane detailing, truck cab and excavator track improvements, deterministic worker task poses and tool props, pavement, seating, planters and procedural surface texture detailing. All generated in the project, without paid assets or external services. Construction choreography is illustrative and separate from mathematical assessment.
