@@ -23,7 +23,7 @@ function CrewMember({mission,step,progress,i}:{mission:Mission;step:number;progr
  const q=crewPose(mission,step,progress,i),g=useMemo(()=>toolGeometry(q.action),[q.action]),anchor=useRef<T.Mesh>(null);
  // Nearby props are positioned in the worker's local coordinate space rather than across traffic or decks.
  return <group position={[q.x,mission==='bridge'?2.35:.08,q.z]} rotation={[0,q.rotation,0]}>
- <Person i={i} x={0} z={0} worker ambient detail={false} handAnchor={anchor} activity={()=>({moving:q.moving,time:q.time,speed:.7,work:q.action})}/>
+ <Person outfit="supervisor" i={i} x={0} z={0} worker ambient detail={false} handAnchor={anchor} activity={()=>({moving:q.moving,time:q.time,speed:.75,motion:q.motion,effort:q.effort,work:q.action})}/>
  <mesh ref={anchor} geometry={g} material={mat} position={[q.action==='carry'||q.action==='inspect'?0:.32,q.action==='hammer'?1.15:q.action==='carry'||q.action==='inspect'?1.05:.83,.47]} rotation={[q.action==='hammer'?Math.sin(q.time*4.8)*.6:0,0,0]} dispose={null}/>
  </group>
 }

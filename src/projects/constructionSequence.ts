@@ -11,12 +11,16 @@ export function constructionPhase(m:Mission,step:number,p:number){return constru
 export function constructionDuration(m:Mission){return m==='parking'?7800:10800}
 export function crewBudget(tier:'performance'|'balanced'|'ultra'){return tier==='performance'?2:tier==='balanced'?3:4}
 export function crewPose(m:Mission,step:number,p:number,i:number){
- const u=clamp(p),side=i%2===0?-1:1,cycle=(u*(step===2?3:2)+i*.21)%1;
+ const u=clamp(p),side=i%2===0?-1:1;
  const action:WorkAction=u>.88?'inspect':m==='parking'?(step===1?'dig':step===2?'paint':step===3?(i%2?'hammer':'carry'):i%2?'signal':'hammer'):(step===1?(i%2?'dig':'carry'):step===2?(i%2?'signal':'carry'):step===3?'hammer':i%2?'inspect':'dig');
- const moving=action==='carry',travel=moving?Math.sin(cycle*Math.PI*2)*1.2:0;
- const x=m==='parking'?(step===4?-17.4:-10+20*smooth(u))+i*1.45+travel:side*(14+i*.9)+travel;
+ // Approach, plant feet, work, then inspect; no translation during stationary tasks.
+ const travel=1.35*smooth(u/.20)+.65*smooth((u-.76)/.12),moving=u<.20||u>.76&&u<.88;
+ const motion=u<.20?Math.sin(Math.PI*u/.20):u>.76&&u<.88?Math.sin(Math.PI*(u-.76)/.12):0;
+ const effort=smooth((u-.17)/.10)*(1-smooth((u-.73)/.10));
+ const x=m==='parking'?(step===4?-17.4+i*1.25:-12+i*6)+travel:side*(14+i*.9)-side*travel*.33;
  const z=m==='parking'?(step===3?-9.2:step===4?5.6:step===2?8.8:3.1):i%2? -7.5:4.4;
- return {x,z,rotation:m==='parking'?(step===3?Math.PI:0):side>0?-Math.PI/2:Math.PI/2,action,moving,time:u*constructionDuration(m)/1000+i*.53};
+ const rotation=m==='parking'?Math.PI/2:side>0?-Math.PI/2:Math.PI/2;
+ return {x,z,rotation,action,moving,motion,effort:u>.88?smooth((u-.88)/.08):effort,time:u*constructionDuration(m)/1000+i*.53};
 }
 export function constructionCamera(m:Mission,step:number):{position:[number,number,number];target:[number,number,number]}{
  if(m==='parking')return step===4?{position:[-11,7,9],target:[-5,.25,1]}:{position:[11,11,13],target:[0,.1,step===3?-3:0]};
