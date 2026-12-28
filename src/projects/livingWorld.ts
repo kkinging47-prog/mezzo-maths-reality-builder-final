@@ -25,9 +25,15 @@ export function logisticsPose(m:Mission,step:number,p:number,i:number){
  const x=start[0]+(end[0]-start[0])*f,z=start[1]+(end[1]-start[1])*f,carrying=phase==='deliver'||phase==='place',moving=phase==='deliver'||phase==='return';
  const heading=Math.atan2(end[0]-start[0],end[1]-start[1]);const angle=heading+(phase==='return'?Math.PI+smooth((u-.94)/.06)*Math.PI:phase==='place'?smooth((u-.64)/.08)*Math.PI:0);
  const motion=phase==='deliver'?Math.sin(Math.PI*clamp((u-.16)/.40))**.5:phase==='return'?Math.sin(Math.PI*clamp((u-.72)/.28))**.5:0;
+ // One cargo item moves continuously from source to both hands and back to ground.
+ const grip=u<.16?smooth((u-.025)/.12):u<.56?1:u<.72?1-smooth((u-.565)/.10):0;
+ const crouch=u<.16?Math.sin(Math.PI*clamp(u/.16)):u<.72&&u>.56?Math.sin(Math.PI*clamp((u-.56)/.16)):0;
  const kinds:CargoKind[]=m==='parking'?['aggregate','marking','kerb','gate']:['aggregate','timber','steel','ramp'];
- return {x,z,rotation:angle,phase,carrying,moving,motion,bend:phase==='collect'?Math.sin(Math.PI*u/.16):phase==='place'?Math.sin(Math.PI*(u-.56)/.16):0,kind:kinds[Math.max(0,Math.min(3,k))],start,end,delivered:u>=.72};
+ return {x,z,rotation:angle,phase,carrying,moving,motion,grip,crouch,bend:phase==='collect'?Math.sin(Math.PI*u/.16):phase==='place'?Math.sin(Math.PI*(u-.56)/.16):0,kind:kinds[Math.max(0,Math.min(3,k))],start,end,delivered:u>=.72};
 }
-export function marketPose(t:number){const u=((t%16)+16)%16;return {rotation:Math.PI*smooth((u-9.4)/.6)+Math.PI*smooth((u-14)/2),motion:u<4?Math.sin(Math.PI*u/4):u>=10&&u<14?Math.sin(Math.PI*(u-10)/4):0,approach:smooth(u/4)*(1-smooth((u-10)/4)),trade:u>=5&&u<10,item:u<7?'seller':u<10?'buyer':'none',moving:u<4||u>=10&&u<14,returning:u>=10,gesture:Math.sin(u*3)}}
+// An exchange of a reusable produce basket: approach, receive, step away,
+ // return the empty basket, and leave. Both actors share the same clock.
+export function marketTransfer(t:number){const u=((t%30)+30)%30;return {toBuyer:smooth((u-6.2)/1.6)*(1-smooth((u-21.4)/1.6)),reach:smooth((u-5.5)/.8)*(1-smooth((u-7.8)/1.1))+smooth((u-20.4)/.8)*(1-smooth((u-23)/.7))}}
+export function marketPose(t:number){const u=((t%30)+30)%30,transfer=marketTransfer(t),approach=smooth(u/4)*(1-smooth((u-10)/4))+smooth((u-16)/4)*(1-smooth((u-25)/4)),motion=u<4?Math.sin(Math.PI*u/4):u>=10&&u<14?Math.sin(Math.PI*(u-10)/4):u>=16&&u<20?Math.sin(Math.PI*(u-16)/4):u>=25&&u<29?Math.sin(Math.PI*(u-25)/4):0;return {rotation:Math.PI*(smooth((u-9.4)/.6)+smooth((u-14)/2)+smooth((u-24.4)/.6)+smooth((u-29)/1)),motion,approach,trade:u>=5&&u<9.4||u>=20.4&&u<24.4,item:transfer.toBuyer>=.5?'buyer':'seller',moving:u<4||u>=10&&u<14||u>=16&&u<20||u>=25&&u<29,returning:u>=10&&u<16||u>=25,gesture:Math.sin(u*3)}}
 export function pupilPose(t:number,i:number){const u=((t+i*3)%18+18)%18,f=u<7?smooth(u/7):u<10?1:1-smooth((u-10)/8);return {offset:f*3.1,rotation:Math.PI/2+Math.PI*smooth((u-9)/1)+Math.PI*smooth((u-17)/1),motion:u<7?Math.sin(Math.PI*u/7):u>=10?Math.sin(Math.PI*(u-10)/8):0,moving:u<7||u>=10,returning:u>=10,chat:u>=7&&u<10}}
 export function livingBudget(q:'performance'|'balanced'|'ultra'){return q==='performance'?{pupils:1,markets:1,logistics:1,plants:12}:q==='balanced'?{pupils:2,markets:1,logistics:2,plants:30}:{pupils:3,markets:2,logistics:2,plants:54}}

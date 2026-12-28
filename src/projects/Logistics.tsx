@@ -1,4 +1,5 @@
 import {useMemo,useRef} from 'react';
+import {useFrame} from '@react-three/fiber';
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {Person} from './people';
@@ -16,5 +17,13 @@ export function cargoGeometry(kind:CargoKind){
  else{b(0,0,0,.53,.25,.38,'#e1b347');b(0,.15,0,.57,.06,.41,'#556e7b')}
  const g=mergeGeometries(parts)!;parts.forEach(p=>p.dispose());g.computeBoundingBox();cache.set(kind,g);return g
 }
-function Delivery({mission,step,progress,i}:{mission:Mission;step:number;progress:number;i:number}){const p=logisticsPose(mission,step,progress,i),y=mission==='bridge'?2.35:.08,geo=useMemo(()=>cargoGeometry(p.kind),[p.kind]),anchor=useRef<T.Mesh>(null);return <><group position={[p.x,y,p.z]} rotation={[0,p.rotation,0]}><Person x={0} z={0} i={9+i} worker outfit="supervisor" detail={false} ambient handAnchor={anchor} activity={()=>({moving:p.moving,speed:1.3,motion:p.motion,time:progress*10,work:p.carrying?'carry':p.bend>.05?'dig':undefined,effort:p.carrying?1:p.bend})}/>{p.carrying&&<mesh ref={anchor} position={[0,1,.4]} geometry={geo} material={mat} dispose={null}/>}</group>{p.phase==='collect'&&<mesh position={[p.start[0],y+.20,p.start[1]+.35]} geometry={geo} material={mat} dispose={null}/>}{p.delivered&&<mesh position={[p.end[0],y+.18,p.end[1]+.3]} geometry={geo} material={mat} dispose={null}/>}</>}
+// A single physical cargo mesh, interpolated between a resting point and live skeletal hand anchor.
+function Delivery({mission,step,progress,i}:{mission:Mission;step:number;progress:number;i:number}){
+ const p=logisticsPose(mission,step,progress,i),y=mission==='bridge'?2.35:.08,geo=useMemo(()=>cargoGeometry(p.kind),[p.kind]),anchor=useRef<T.Mesh>(null),cargo=useRef<T.Mesh>(null),root=useRef<T.Group>(null);
+ const hand=useMemo(()=>new T.Vector3(),[]),rest=useMemo(()=>new T.Vector3(),[]);
+ const ground=p.phase==='collect'?p.start:p.end;
+ useFrame(()=>{if(!anchor.current||!cargo.current||!root.current)return;anchor.current.getWorldPosition(hand);root.current.worldToLocal(hand);const heading=Math.atan2(p.end[0]-p.start[0],p.end[1]-p.start[1]);rest.set(ground[0]+Math.sin(heading)*.47,y+.19,ground[1]+Math.cos(heading)*.47);
+ cargo.current.position.copy(rest.lerp(hand,p.grip));cargo.current.rotation.y=heading;});
+ return <group ref={root}><group position={[p.x,y,p.z]} rotation={[0,p.rotation,0]}><Person x={0} z={0} i={9+i} worker outfit="supervisor" detail={false} ambient phase={progress*10} handAnchor={anchor} activity={()=>({moving:p.moving,speed:1.3,motion:p.motion,time:progress*10,work:'carry',effort:p.phase==='return'?0:1,crouch:p.crouch,reach:p.grip<1?.35:0})}/><mesh ref={anchor} visible={false} position={[0,1,.4]}/></group><mesh ref={cargo} position={[ground[0],y+.19,ground[1]+.35]} geometry={geo} material={mat} dispose={null}/></group>
+}
 export function Logistics({mission,step,progress}:{mission:Mission;step:number;progress:number}){const n=livingBudget(useVisualQuality()).logistics;return <>{Array.from({length:n},(_,i)=><Delivery key={i} mission={mission} step={step} progress={progress} i={i}/>)}</>}
