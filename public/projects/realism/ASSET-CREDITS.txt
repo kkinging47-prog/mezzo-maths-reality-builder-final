@@ -37,3 +37,5 @@ V22: original role-specific uniforms and outfit geometry, deterministic collecti
 V23: restored the previously credited MakeHuman covered anatomical meshes, mapped skin and fabric surfaces in live mission characters, with role-specific clothing colourways, original procedural work-pose blending and eased travel/turning; original procedural stucco, corrugated roof, glass and paint atlas. No new external downloads, paid assets or services.
 
 V24: original continuous single-object material transfers with shared skeletal hand anchors, crouch/ready reach poses, coordinated reusable market basket exchange, leaf-cluster meshes with lightweight wind deformation and view-dependent procedural river highlights. Existing freely licensed anatomical meshes and textures retained; no new third-party assets, paid services or reflection render targets.
+
+V25: original procedural surface maps, weather sky maps, character microtexture refinements and sampled skeletal interpolation; generated locally, no additional third-party asset or fee.

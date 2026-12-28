@@ -4,7 +4,7 @@ import { Component, useEffect, useMemo, useRef, useState, type ReactNode, type M
 import * as THREE from 'three';
 import { clampEyeSpacing, dwellReady, orientationQuaternion, screenAngle, validOrientation, type OrientationSample } from './phoneVR';
 import './phone-viewer.css';
-import {QualityContext,visualQuality} from './visualQuality';
+import {QualityContext,visualQuality,qualityDecision} from './visualQuality';
 
 export type ViewerAction = { id:string; label:string; run:()=>void; disabled?:boolean };
 type Mode = 'normal'|'motion'|'stereo';
@@ -81,7 +81,7 @@ function CameraRig({mode,settings,input,base,target,position,walk=false,cinemati
 }
 function EyeRenderer({mode,settings}:{mode:Mode;settings:Settings}) {
   const {gl,scene,camera,size}=useThree();
-  const stereo=useMemo(()=>new THREE.StereoCamera(),[]);
+  const stereo=useMemo(()=>new THREE.StereoCamera(),[]),bufferSize=useMemo(()=>new THREE.Vector2(),[]);
   const resources=useMemo(()=>{
     const left=new THREE.WebGLRenderTarget(1,1),right=new THREE.WebGLRenderTarget(1,1);
     const quadScene=new THREE.Scene();const quadCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
@@ -92,6 +92,7 @@ function EyeRenderer({mode,settings}:{mode:Mode;settings:Settings}) {
   useEffect(()=>{if(mode!=='stereo'){resources.left.setSize(1,1);resources.right.setSize(1,1);return}const d=gl.getDrawingBufferSize(new THREE.Vector2());resources.left.setSize(Math.max(1,Math.floor(d.x/2)),Math.max(1,Math.floor(d.y)));resources.right.setSize(resources.left.width,resources.left.height)},[size.width,size.height,settings.quality,gl,resources,mode]);
   useFrame(()=>{
     if(mode!=='stereo'||!(camera instanceof THREE.PerspectiveCamera)){gl.render(scene,camera);return}
+    gl.getDrawingBufferSize(bufferSize);const w=Math.max(1,Math.floor(bufferSize.x/2)),h=Math.max(1,Math.floor(bufferSize.y));if(resources.left.width!==w||resources.left.height!==h){resources.left.setSize(w,h);resources.right.setSize(w,h)}
     camera.updateMatrixWorld();stereo.eyeSep=clampEyeSpacing(settings.eyeSpacing);stereo.aspect=.5;stereo.update(camera);
     resources.material.uniforms.k.value=settings.distortion;
     gl.setRenderTarget(resources.left);gl.clear();gl.render(scene,stereo.cameraL);
@@ -103,10 +104,8 @@ function EyeRenderer({mode,settings}:{mode:Mode;settings:Settings}) {
 function AdaptiveQuality({active,scale,max,change}:{active:boolean;scale:number;max:number;change:(v:number)=>void}){
  const sum=useRef(0),frames=useRef(0),bad=useRef(0),good=useRef(0);
  useEffect(()=>{sum.current=0;frames.current=0;bad.current=0;good.current=0},[active,scale]);
- useFrame((_,delta)=>{if(!active||document.hidden||delta>.25)return;sum.current+=delta;frames.current++;if(sum.current<2.5)return;const fps=frames.current/sum.current;sum.current=0;frames.current=0;
- if(fps<42){bad.current++;good.current=0}else if(fps>57){good.current++;bad.current=0}else{good.current=0;bad.current=0}
- if(bad.current>=2&&scale>.45){change(Math.max(.45,Math.round((scale-.12)*100)/100));bad.current=0}
- else if(good.current>=4&&scale<max){change(Math.min(max,Math.round((scale+.08)*100)/100));good.current=0}
+ useFrame((_,delta)=>{if(!active||document.hidden||!Number.isFinite(delta)||delta<=0)return;sum.current+=Math.min(.5,delta);frames.current++;if(sum.current<2.5)return;const fps=frames.current/sum.current;sum.current=0;frames.current=0;
+ const next=qualityDecision(fps,scale,max,bad.current,good.current);bad.current=next.bad;good.current=next.good;if(next.scale!==scale)change(next.scale);
  });
  return null
 }

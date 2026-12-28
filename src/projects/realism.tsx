@@ -4,35 +4,22 @@ import * as THREE from 'three';
 import {townColor} from './gameWorld';
 import {useVisualQuality} from '../vr/visualQuality';
 import type {SceneWeather} from './constructionSequence';
-const photographic=['asphalt','earth','grass','concrete'];
-type Kind='asphalt'|'earth'|'grass'|'concrete'|'roof'|'timber'|'water';
+import {groundMaps,dataMap,type GroundSurface} from './sceneMaterials';
+type Kind=GroundSurface;
 const kinds:Kind[]=['asphalt','earth','grass','concrete','roof','timber','water'];
 const rand=(seed:number)=>()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
-function texture(kind:Kind){
- const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d')!;const r=rand(kinds.indexOf(kind)+33);ctx.fillStyle='#f5f2e9';ctx.fillRect(0,0,128,128);
- for(let i=0;i<1400;i++){const n=kind==='asphalt'?125+Math.floor(r()*125):150+Math.floor(r()*100);ctx.fillStyle='rgba('+n+','+n+','+n+','+(.04+r()*.12)+')';const size=kind==='grass'?1+r()*3:1+r()*1.5;ctx.fillRect(r()*128,r()*128,size,size)}
- if(kind==='asphalt'){for(let i=0;i<550;i++){const x=r()*128,y=r()*128;ctx.fillStyle=i%3?'rgba(58,63,64,.14)':'rgba(255,255,255,.24)';ctx.fillRect(x,y,.4+r()*1.6,.4+r()*1.4)}}
- if(kind==='earth'){for(let i=0;i<180;i++){ctx.fillStyle=i%2?'rgba(130,85,50,.10)':'rgba(255,238,202,.18)';ctx.beginPath();ctx.ellipse(r()*128,r()*128,1+r()*3,.5+r()*1.5,r()*Math.PI,0,Math.PI*2);ctx.fill()}}
- if(kind==='grass'){for(let i=0;i<240;i++){ctx.strokeStyle=i%2?'rgba(54,104,30,.13)':'rgba(233,255,177,.22)';let x=r()*128,y=r()*128;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(r()-.5)*3,y-1-r()*3);ctx.stroke()}}
- if(kind==='concrete'){for(let i=0;i<240;i++){ctx.fillStyle=i%2?'rgba(96,92,82,.12)':'rgba(255,255,255,.22)';ctx.fillRect(r()*128,r()*128,1+r()*1.5,1+r()*1.5)}}
- if(kind==='roof'){for(let i=0;i<128;i+=8){ctx.fillStyle='#8b8b8b';ctx.fillRect(i,0,1,128);ctx.fillStyle='#f4f4f4';ctx.fillRect(i+1,0,1,128)}}
- if(kind==='timber'){for(let i=0;i<65;i++){ctx.strokeStyle='rgba(84,68,54,'+(.05+r()*.18)+')';ctx.beginPath();const y=r()*128;ctx.moveTo(0,y);ctx.bezierCurveTo(35,y+r()*5,70,y-r()*4,128,y);ctx.stroke()}}
- if(kind==='concrete'){ctx.strokeStyle='#a9a7a1';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(0,64);ctx.lineTo(128,64);ctx.moveTo(64,0);ctx.lineTo(64,128);ctx.stroke()}
- if(kind==='water'){ctx.fillStyle='#d8e8e6';ctx.fillRect(0,0,128,128);for(let i=0;i<45;i++){ctx.strokeStyle='rgba(255,255,255,'+(.05+r()*.35)+')';ctx.beginPath();const x=r()*128,y=r()*128;ctx.moveTo(x,y);ctx.quadraticCurveTo(x+16,y+3,x+34,y);ctx.stroke()}}
- const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(4,4);t.anisotropy=2;return t;
-}
-type SiteResource={textures:Partial<Record<Kind,THREE.Texture>>;materials:Map<string,THREE.MeshStandardMaterial>;box:THREE.BoxGeometry};
+type SiteResource={textures:Record<Kind,THREE.Texture>;normals:Record<Kind,THREE.Texture>;roughness:Record<Kind,THREE.Texture>;materials:Map<string,THREE.MeshStandardMaterial>;box:THREE.BoxGeometry};
 const WeatherContext=createContext<SceneWeather>("day");
 const Materials=createContext<SiteResource|null>(null);
 export function SiteMaterials({children,weather="day"}:{children:React.ReactNode;weather?:SceneWeather}){
- const resources=useMemo(()=>({textures:Object.fromEntries(kinds.map(k=>[k,texture(k)])) as unknown as Record<Kind,THREE.Texture>,materials:new Map<string,THREE.MeshStandardMaterial>(),box:new THREE.BoxGeometry(1,1,1)}),[]);
- useEffect(()=>()=>{Object.values(resources.textures).forEach(t=>t.dispose());resources.materials.forEach(m=>m.dispose());resources.box.dispose()},[resources]);
+ const resources=useMemo(()=>{const out={textures:{},normals:{},roughness:{},materials:new Map<string,THREE.MeshStandardMaterial>(),box:new THREE.BoxGeometry(1,1,1)} as SiteResource;for(const k of kinds){const a=groundMaps(k);out.textures[k]=dataMap(a.albedo,a.size,a.size,true,4);out.normals[k]=dataMap(a.normal,a.size,a.size,false,4);out.roughness[k]=dataMap(a.roughness,a.size,a.size,false,4)}return out},[]);
+ useEffect(()=>()=>{[resources.textures,resources.normals,resources.roughness].forEach(m=>Object.values(m).forEach(t=>t.dispose()));resources.materials.forEach(m=>m.dispose());resources.box.dispose()},[resources]);
  return <WeatherContext.Provider value={weather}><Materials.Provider value={resources}>{children}</Materials.Provider></WeatherContext.Provider>
 }
 function surfaceKind(c:string,s:number[]){let kind:Kind|undefined;
  if(['#95a779','#83a269'].includes(c))kind='grass';else if(['#59636a','#41494e','#424b52','#687178'].includes(c))kind='asphalt';else if(['#b59a76','#b49b75','#bd986c'].includes(c))kind='earth';else if(['#d8bd8f','#9c9e9d','#a8a39b','#dfc396','#e7d7b4','#d9b786','#d8bd8f'].includes(c))kind='concrete';else if(['#99734e','#b3a28a'].includes(c))kind='timber';else if(c==='#8f4938')kind='roof';else if(['#518998','#5b9aaf'].includes(c))kind='water';return s[0]>.5&&s[2]>.15?kind:undefined}
 export function useSurface(c:string,s:number[]){const resources=useContext(Materials);const k=surfaceKind(c,s);return k?resources?.textures[k]:undefined}
-export function useBlockMaterial(c:string,s:number[]){const resources=useContext(Materials)!;const kind=surfaceKind(c,s),key=c+':'+(kind??'solid');let material=resources.materials.get(key);if(!material){const color=new THREE.Color(c).lerp(new THREE.Color(townColor(c)),.35);const map=kind?resources.textures[kind]:null;material=new THREE.MeshStandardMaterial({color,map,roughness:kind==='asphalt'?.93:kind==='grass'?.98:.82,bumpMap:kind==='asphalt'||kind==='concrete'||kind==='timber'?map:null,bumpScale:.025});resources.materials.set(key,material)}return {geometry:resources.box,material}}
+export function useBlockMaterial(c:string,s:number[]){const resources=useContext(Materials)!,weather=useContext(WeatherContext),quality=useVisualQuality(),kind=surfaceKind(c,s),wet=weather==='rain'&&kind!=='grass'&&!!kind,key=c+':'+(kind??'solid')+':'+wet+':'+quality;let material=resources.materials.get(key);if(!material){const color=new THREE.Color(c).lerp(new THREE.Color(townColor(c)),.22);if(wet)color.multiplyScalar(.72);const map=kind?resources.textures[kind]:null,detail=quality!=='performance'&&!!kind;material=new THREE.MeshStandardMaterial({color,map,roughness:wet?.53:kind==='asphalt'?.93:kind==='grass'?.98:.86,roughnessMap:detail&&!wet&&kind?resources.roughness[kind]:null,normalMap:detail&&kind?resources.normals[kind]:null,normalScale:new THREE.Vector2(.47,.47),metalness:0,envMapIntensity:wet?.65:.30});resources.materials.set(key,material)}return {geometry:resources.box,material}}
 export function GroundCover({bridge=false}:{bridge?:boolean}){
  const ref=useRef<THREE.InstancedMesh>(null);const quality=useVisualQuality(),count=quality==='performance'?(bridge?90:70):quality==='balanced'?(bridge?165:130):(bridge?230:180);useEffect(()=>{if(!ref.current)return;const o=new THREE.Object3D(),r=rand(bridge?782:112);for(let i=0;i<count;i++){const sign=r()>.5?1:-1;const x=bridge?sign*(8.5+r()*26.5):sign*(21+r()*8);const z=bridge?(r()<.5?-1:1)*(11.5+r()*12):(r()-.5)*39;o.position.set(x,bridge?.33:0,z);o.rotation.set(0,r()*Math.PI,0);o.scale.set(.13+r()*.18,.19+r()*.43,.13+r()*.18);o.updateMatrix();ref.current.setMatrixAt(i,o.matrix);ref.current.setColorAt(i,new THREE.Color().setHSL(.23+r()*.09,.25+r()*.4,.24+r()*.2))}ref.current.instanceMatrix.needsUpdate=true;if(ref.current.instanceColor)ref.current.instanceColor.needsUpdate=true;},[bridge,count]);
  return <instancedMesh key={count} ref={ref} args={[undefined,undefined,count]}><coneGeometry args={[1,1,4]}/><meshStandardMaterial color="#ffffff" roughness={1}/></instancedMesh>

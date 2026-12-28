@@ -5,8 +5,8 @@ const clamp=(n:number)=>Math.max(0,Math.min(255,Math.round(n)));
 const fract=(n:number)=>n-Math.floor(n);
 function hash(x:number,y:number,s:number){let h=Math.imul(x+19,374761393)^Math.imul(y+31,668265263)^Math.imul(s+1,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295}
 function surface(s:number,x:number,y:number){const n=hash(x,y,s),soft=(hash(x>>2,y>>2,s)+hash(x>>4,y>>4,s))/2;let height=0,albedo=1,rough=.8;
- if(s===0){const pores=Math.pow(n,5);height=.33*soft-.27*pores;albedo=.93+.045*soft-.038*pores;rough=.61+.15*soft-.07*pores}
- if(s===1){const a=Math.sin(x*Math.PI*.64),b=Math.sin(y*Math.PI*.64),weave=(a*a+b*b)*.5;const diagonal=Math.sin((x+y)*.31)*.08;height=.5*weave+.13*n+diagonal;albedo=.86+.075*weave+.05*soft;rough=.83+.12*soft}
+ if(s===0){const pores=Math.pow(n,5);const fine=hash(x>>1,y>>1,17),mottle=.6*soft+.4*hash(x>>5,y>>5,22);height=.27*soft+.12*fine-.30*pores;albedo=.91+.065*mottle+.025*fine-.042*pores;rough=.57+.18*mottle+.10*fine-.08*pores}
+ if(s===1){const a=Math.sin(x*Math.PI*.64),b=Math.sin(y*Math.PI*.64),weave=(a*a+b*b)*.5;const diagonal=Math.sin((x+y)*.31)*.08;height=.46*weave+.13*n+diagonal+.08*Math.cos((x-y)*.11);albedo=.84+.085*weave+.065*soft;rough=.83+.12*soft}
  if(s===2){height=.35*soft+.23*n;albedo=.86+.10*soft+.025*n;rough=.55+.22*soft}
  if(s===3){const strand=Math.sin((x+Math.sin(y*.27)*1.5)*1.9);height=.28*strand+.2*n;albedo=.74+.19*(strand*.5+.5)+.04*n;rough=.63+.16*soft}
  if(s===4){height=.04*n;albedo=.95+.035*n;rough=.35+.15*soft}
@@ -19,4 +19,4 @@ export function createCharacterAtlas(size:256|512=512){const albedo=new Uint8Arr
 }
 const cache=new Map<boolean,T.MeshStandardMaterial>();
 function tex(data:Uint8Array,size:number,color=false){const t=new T.DataTexture(data,size,size,T.RGBAFormat);if(color)t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
-export function characterMaterial(detail:boolean){let m=cache.get(detail);if(m)return m;const a=createCharacterAtlas(detail?512:256);m=new T.MeshStandardMaterial({vertexColors:true,map:tex(a.albedo,a.size,true),roughness:detail?1:.79,roughnessMap:detail?tex(a.roughness,a.size):null,normalMap:detail?tex(a.normal,a.size):null,normalScale:new T.Vector2(.55,.55),metalness:0});cache.set(detail,m);return m}
+export function characterMaterial(detail:boolean){let m=cache.get(detail);if(m)return m;const a=createCharacterAtlas(detail?512:256);m=new T.MeshStandardMaterial({vertexColors:true,map:tex(a.albedo,a.size,true),roughness:detail?1:.79,roughnessMap:detail?tex(a.roughness,a.size):null,normalMap:detail?tex(a.normal,a.size):null,normalScale:new T.Vector2(.65,.65),envMapIntensity:.48,metalness:0});cache.set(detail,m);return m}
