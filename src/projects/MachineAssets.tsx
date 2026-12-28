@@ -38,6 +38,6 @@ export function SiteMachine({step,progress}:{step:number;progress:number}){
  const body=useMemo(()=>machineGeometry(kind,high),[kind,high]),wheel=useMemo(()=>machineGeometry('wheel',high),[high]),drum=useMemo(()=>machineGeometry('drum',high),[high]);
  return <group position={[step===4?-17+progress*4:q.x,.08,q.z]} rotation={[0,Math.PI/2,0]}><Contact x={0} z={0} w={2.2} l={3.5}/><mesh geometry={body} material={mat} dispose={null}/>
  {[-1,1].flatMap(s=>(step===1?[-.82]:[-.82,.88]).map(z=><mesh key={s+':'+z} position={[s*.78,.43,z]} rotation={[q.drum,0,0]} geometry={wheel} material={mat} dispose={null}/>))}
- {step===1&&<mesh position={[0,.47,1.04]} rotation={[q.drum,0,0]} geometry={drum} material={mat} dispose={null}/>}
+ {step===3&&<group position={[0,.62+Math.sin(progress*Math.PI)*.26,1.63]}>{[-.56,0,.56].map(x=><mesh key={x} position={[x,0,0]}><boxGeometry args={[.46,.18,.45]}/><meshStandardMaterial color="#ddc1a1"/></mesh>)}</group>}{step===2&&<mesh position={[0,.06,1.55]} scale={[.95,.02,.22]}><boxGeometry/><meshBasicMaterial color="#fff5d7"/></mesh>}{step===1&&<mesh position={[0,.47,1.04]} rotation={[q.drum,0,0]} geometry={drum} material={mat} dispose={null}/>}
  </group>
 }

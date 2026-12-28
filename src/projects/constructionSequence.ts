@@ -22,3 +22,11 @@ export function constructionCamera(m:Mission,step:number):{position:[number,numb
  if(m==='parking')return step===4?{position:[-11,7,9],target:[-5,.25,1]}:{position:[11,11,13],target:[0,.1,step===3?-3:0]};
  return step===1?{position:[-13,9,13],target:[-5,1.5,0]}:step===2||step===3?{position:[10,11,15],target:[0,1.6,0]}:{position:[-13,9,10],target:[0,1.4,0]};
 }
+
+// Replay clock is display-only. No journal event is produced.
+export function constructionReplayDuration(m:Mission){return constructionDuration(m)*4/1000+4}
+export function constructionReplayFrame(m:Mission,seconds:number){const unit=constructionDuration(m)/1000,max=constructionReplayDuration(m),t=Number.isFinite(seconds)?Math.max(0,Math.min(max,seconds)):0;const complete=t>=unit*4;return {step:complete?4:Math.floor(t/unit)+1,progress:complete?1:Math.min(1,(t%unit)/unit),complete,time:t}}
+export function completionCamera(m:Mission):{position:[number,number,number];target:[number,number,number]}{return m==='parking'?{position:[10,9,14],target:[0,.8,0]}:{position:[13,9,14],target:[0,1.8,0]}}
+export type SceneWeather='day'|'evening'|'rain';
+export function weatherPalette(mode:SceneWeather,flood=false){return flood||mode==='rain'?{sky:'#9facb7',ground:'#819795',light:'#d6e5f3',fill:.9,sun:.85}:mode==='evening'?{sky:'#eabd90',ground:'#aa7761',light:'#ffb178',fill:1.1,sun:1.65}:{sky:'#b8dfee',ground:'#91a36d',light:'#fff0d6',fill:1.65,sun:2.1}}
+export function unloadingPose(progress:number,i:number){const t=clamp(progress),during=t>=.34&&t<=.78,u=clamp((t-.34)/.44),f=(u*3+i*.6180339)%1;return {visible:during&&u>.02&&u<.98,x:Math.sin(i*2.4)*.85,y:Math.max(.08,1.05*(1-f*f)),z:-3.1-f*1.2,scale:.09+(i%4)*.022,heap:smooth(u)}}

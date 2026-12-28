@@ -138,17 +138,17 @@ export function poseCharacter(bs:T.Bone[],t:number,i:number,moving:boolean,talki
    const target=work==='carry'?new T.Vector3(sign*.25,-.55,.7):work==='dig'?new T.Vector3(sign*.25,-.85,.45+.16*swing):work==='hammer'&&side?new T.Vector3(.25,-.34+.75*swing,.82):work==='paint'?new T.Vector3(sign*.22,-.95,.38):work==='signal'&&side?new T.Vector3(.65,.65,.55):new T.Vector3(sign*.28,-.85,.25);
    const upper=align(armRest[side],target);bs[arm].quaternion.copy(upper);
    const lower=work==='carry'?new T.Vector3(-sign*.2,.12,.95):work==='hammer'&&side?new T.Vector3(.05,.35+.55*swing,.71):work==='signal'&&side?new T.Vector3(.1,.9,.25):work==='inspect'?new T.Vector3(-sign*.2,.28,.85):new T.Vector3(-sign*.13,-.75,.5);
-   bs[fore].quaternion.copy(align(foreRest[side],lower.applyQuaternion(upper.clone().invert())));
+   bs[fore].quaternion.copy(align(foreRest[side],lower.applyQuaternion(upper.clone().invert())));const hand=side===0?16:17;bs[hand].rotation.set(work==='hammer'&&side?-.25+.30*swing:work==='paint'?-.20:work==='carry'?.15:work==='dig'?-.20+.10*swing:work==='signal'&&side?.20*Math.sin(t*5):.08,sign*(work==='carry'?.18:.09),work==='signal'&&side?.22*Math.sin(t*4):.06);
   }
  }
- bs[2].rotation.set(talking?-.035+beat*.037:worker?.12:breath*.013,look,talking?gesture*.027:0);
+ bs[2].rotation.set(talking?-.035+beat*.037:work==='inspect'?.27:work==='dig'?.18+Math.sin(t*4.8)*.08:worker?.12:breath*.013,look+(work==='signal'?.18*Math.sin(t*1.7):0),talking?gesture*.027:work==='inspect'?.035*Math.sin(t*2):0);
  const viseme=T.MathUtils.clamp(mouth,0,1),syllable=.69+.31*Math.sin(t*12.1+Math.sin(t*3.2)),open=speaking?(.025+.118*viseme)*syllable:0;bs[3].rotation.x=-open;
  // Irregular blink intervals, paired upper/lower lids and small independent eye saccades.
  const interval=3.8+(i%5)*.33,blinkPhase=((t+i*1.37)%interval+interval)%interval,blink=blinkPhase<.18?Math.sin(blinkPhase/.18*Math.PI)**.7:0;
  for(const n of [14,15]){bs[n].position.copy(offsets[n]);bs[n].position.y-=.012*blink;bs[n].scale.set(1,1,1)}
  for(const n of [24,25]){bs[n].position.copy(offsets[n]);bs[n].position.y+=.005*blink}
  const glance=Math.sin(t*.97+i)+.28*Math.sin(t*2.7+i),eyeYaw=T.MathUtils.clamp(look*.20+glance*.073,-.20,.20);for(const n of [22,23])bs[n].rotation.set((worker?.10:0)+.025*Math.sin(t*1.38+i),eyeYaw,0);
- const expression=talking?(speaking?.48+.32*gesture:.24):.09,raise=(talking?.005+.004*beat:0);for(const n of [18,19]){bs[n].position.copy(offsets[n]);bs[n].position.y+=.005*expression+raise*(n===18?1:.75)}for(const n of [20,21]){bs[n].position.copy(offsets[n]);bs[n].position.y+=.007*expression-.004*open;bs[n].position.x+=(n===20?-1:1)*(.005*expression-.0015*viseme)}
+ const expression=talking?(speaking?.48+.32*gesture:.32):work==='signal'?.54:work==='inspect'?.17+.10*beat:worker?.12:.19+.07*beat,raise=talking?.005+.004*beat:work==='signal'?.006:work==='dig'?-.004:0;for(const n of [18,19]){bs[n].position.copy(offsets[n]);bs[n].position.y+=.005*expression+raise*(n===18?1:.75)}for(const n of [20,21]){bs[n].position.copy(offsets[n]);bs[n].position.y+=.007*expression-.004*open;bs[n].position.x+=(n===20?-1:1)*(.005*expression-.0015*viseme)}
 }
 export type CharacterActivity={moving:boolean;talking?:boolean;signal?:boolean;speaking?:boolean;time?:number;speed?:number;work?:WorkAction};
 export function Person({x,y=0,z,i=0,moving=false,talking=false,worker=false,rotation=0,speaking=false,mouth=0,detail,phase,female=false,speed=1.2,activity,ambient=false,handAnchor}:{x:number;y?:number;z:number;i?:number;moving?:boolean;talking?:boolean;worker?:boolean;rotation?:number;speaking?:boolean;mouth?:number;detail?:boolean;phase?:number;female?:boolean;speed?:number;activity?:(t:number)=>CharacterActivity;ambient?:boolean;handAnchor?:{current:T.Mesh|null}}){

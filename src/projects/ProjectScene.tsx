@@ -22,6 +22,8 @@ import {Person} from './people';
 import {Label} from '../vr/PhoneViewer';
 import {eased,guides,instruments,reading,reveal,type SurveySession} from './fieldwork';
 import type {Mission} from './simulation';
+import type {SceneWeather} from './constructionSequence';
+import {CompletionScene,CommunityExtras} from './WorldLife';
 import {bridgeMetrics,evaluateBridge,evaluateParking,isParking,parkingMetrics,parkingSlots,vehiclePosition,type Design,type Progress} from './simulation';
 type Vec=[number,number,number];
 function Block({p,s,c,rotation=0}:{p:Vec;s:Vec;c:string;rotation?:number}){const {geometry,material}=useBlockMaterial(c,s);return <mesh position={p} rotation={[0,rotation,0]} scale={s} geometry={geometry} material={material} dispose={null}/>}
@@ -44,15 +46,15 @@ function Guide({mission,index,speaking,mouth=0}:{mission:Mission;index:number;sp
 function ActiveCrew({mission,step,progress}:{mission:Mission;step:number;progress:number}){if(progress>=1)return null;const parking=mission==='parking';return <group>{[0,1].map(i=><Person key={i} i={i} x={parking?-16+progress*31+i*1.5:-7+progress*13+i} y={parking?.08:.36} z={parking?step===3?-10:2+i*.9:2.7+i*.9} worker rotation={Math.PI/2}/>)}
  <group position={[parking?-15+progress*30:-6+progress*12,parking?.7:1,parking?3:3.5]}><Block p={[0,0,0]} s={parking?[1.5,.9,1.3]:[1.1,.8,1.1]} c="#d6a63a"/><Block p={[0,.65,0]} s={[.8,.5,.7]} c="#344c55"/>{[-1,1].map(side=><mesh key={side} position={[side*.6,-.42,0]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.38,.38,.23,10]}/><meshStandardMaterial color="#303738"/></mesh>)}</group></group>}
 function WalkingVisitor({x,z,y=0,distance=2,i=0}:{x:number;z:number;y?:number;distance?:number;i?:number}){const ref=useRef<THREE.Group>(null);useFrame(({clock})=>{if(!ref.current)return;const t=clock.elapsedTime*.42+i*1.3;ref.current.position.set(x+Math.sin(t)*distance,y,z);const desired=Math.cos(t)>=0?0:Math.PI;ref.current.rotation.y+=Math.atan2(Math.sin(desired-ref.current.rotation.y),Math.cos(desired-ref.current.rotation.y))*.075});return <group ref={ref}><Person x={0} z={0} i={i} moving speed={Math.max(.35,distance*.36)}/></group>}
-type SceneProps={p:Progress;time:number;loadCase?:LoadCase;customLoad?:CustomBridgeLoad;buildStep?:number;progress?:number;survey?:SurveySession|null;mission?:Mission;guide?:number;speaking?:boolean;mouth?:number;communitySpeaker?:number;communityTimeline?:number;onAim?:(target:'start'|'end')=>void};
-export function ProjectScene(props:SceneProps){return <SiteMaterials><Scene {...props}/></SiteMaterials>}
-function Scene({p,time,loadCase='normal',customLoad,buildStep=4,progress=1,survey,mission='parking',guide=0,speaking=false,mouth=0,communitySpeaker=-1,communityTimeline,onAim=()=>{}}:SceneProps){
+type SceneProps={weather?:SceneWeather;completion?:boolean;p:Progress;time:number;loadCase?:LoadCase;customLoad?:CustomBridgeLoad;buildStep?:number;progress?:number;survey?:SurveySession|null;mission?:Mission;guide?:number;speaking?:boolean;mouth?:number;communitySpeaker?:number;communityTimeline?:number;onAim?:(target:'start'|'end')=>void};
+export function ProjectScene(props:SceneProps){return <SiteMaterials weather={props.weather}><Scene {...props}/></SiteMaterials>}
+function Scene({p,time,weather='day',completion=false,loadCase='normal',customLoad,buildStep=4,progress=1,survey,mission='parking',guide=0,speaking=false,mouth=0,communitySpeaker=-1,communityTimeline,onAim=()=>{}}:SceneProps){
  const d=p.design,plot=isParking(d),showPlan=p.stage>=2,part=(n:number)=>p.stage!==4||buildStep>=n,run=p.built&&p.stage>=5;
  const factor=(step:number,i=0,count=1)=>p.stage===4&&buildStep===step?Math.max(.001,eased(reveal(progress,i,count))):1;
  const parking=useMemo(()=>isParking(d)?evaluateParking(d):null,[d]);
  const bridge=useMemo(()=>!isParking(d)?bridgeLoadScenario(d,loadCase,customLoad):null,[d,loadCase,customLoad]);
  if(plot){const m=parkingMetrics(d),slots=parkingSlots(d);return <group scale={.35}>
- <SiteDetail mission="parking"/><TownGardens mission="parking"/><StreetDetails mission="parking"/><PlazaLife mission="parking"/><CommunityScene/><ParkingLife timeline={communityTimeline} speaker={communitySpeaker}/>
+ <SiteDetail mission="parking" weather={weather}/><Rain active={weather==="rain"}/><CommunityExtras mission="parking"/>{completion&&<CompletionScene mission="parking"/>}<TownGardens mission="parking"/><StreetDetails mission="parking"/><PlazaLife mission="parking"/><CommunityScene/><ParkingLife timeline={communityTimeline} speaker={communitySpeaker}/>
  <Block p={[0,-.045,0]} s={[40,.14,25]} c={showPlan&&part(1)&&factor(1)>=1?'#59636a':'#b59a76'}/>{p.stage===4&&buildStep===1&&progress<1&&<Block p={[-20+20*progress,.03,0]} s={[Math.max(.04,40*progress),.10,25]} c="#59636a"/>}
  <Block p={[0,-.02,15.3]} s={[57,.16,5]} c="#41494e"/>
  <Block p={[0,.04,15.3]} s={[55,.022,.13]} c="#e6c979"/>
@@ -77,14 +79,14 @@ function Scene({p,time,loadCase='normal',customLoad,buildStep=4,progress=1,surve
  </group>}
  const dm=bridgeMetrics(d),water=run?bridgeWaterAt(time,bridge!.duration):.5,flood=water>1.05,frame=bridgeDamageFrame(d,bridge!,run?time:0);const deckColor=(d.purpose??'pedestrian')==='pedestrian'?'#99734e':'#737b7c';
  return <group scale={.52}>
- <group position={[0,2,0]}><SiteDetail mission="bridge" storm={flood}/><BridgeLife speaker={communitySpeaker}/></group><Block p={[0,-1.04,0]} s={[76,1.8,54]} c="#b49b75"/>
+ <group position={[0,2,0]}><SiteDetail mission="bridge" storm={flood} weather={weather}/><BridgeLife speaker={communitySpeaker}/></group><Block p={[0,-1.04,0]} s={[76,1.8,54]} c="#b49b75"/>
  {[-1,1].map(sign=><group key={sign}><Block p={[sign*7,.12,0]} s={[2,1.26,54]} c="#a69972"/><Block p={[sign*23,1.02,0]} s={[30,2.66,54]} c="#83a269"/><group position={[0,bridgeBank,0]}>
  <Block p={[sign*25,.045,0]} s={[26,.09,Math.max(5.4,d.width)]} c="#535b5c"/><Block p={[sign*(Math.max(8,d.length/2)+2.1),.035,0]} s={[4.2,.07,Math.max(2.5,d.width)]} c="#747c7b"/>
  <House x={sign*13} z={-13} w={6} h={3} d={4}/><House x={sign*19} z={14} w={6} h={3} d={4} color="#d9b786"/><House x={sign*31} z={15} w={7} h={3.1} d={5} color="#d6c1a0"/>
  <House x={sign*30} z={-15} w={7} h={3} d={5} color="#c6b397"/><Tree x={sign*10} z={20}/><Tree x={sign*19} z={-20} scale={.85}/><Tree x={sign*35} z={19} scale={.8}/>
  </group></group>)}
  {[-1,1].flatMap(side=>Array.from({length:22},(_,i)=><mesh key={side+':'+i} position={[side*(6.05+Math.sin(i)*.22),.28,-25+i*2.4]} rotation={[.2,i,0]}><dodecahedronGeometry args={[.42+(i%3)*.12,0]}/><meshStandardMaterial color={i%2?'#8f9386':'#a59a82'} roughness={1}/></mesh>))}
- <TownGardens mission="bridge"/><StreetDetails mission="bridge"/><PlazaLife mission="bridge"/><FlowingRiver flood={flood} water={water}/><Rain active={flood}/><group position={[0,2,0]}><GroundCover bridge/></group>
+ <CommunityExtras mission="bridge"/>{completion&&<CompletionScene mission="bridge"/>}<TownGardens mission="bridge"/><StreetDetails mission="bridge"/><PlazaLife mission="bridge"/><FlowingRiver flood={flood} water={water}/><Rain active={flood||weather==="rain"}/><group position={[0,2,0]}><GroundCover bridge/></group>
  {p.stage===4&&progress<1&&<ConstructionCrew mission="bridge" step={buildStep} progress={progress}/>}<ConstructionDust mission="bridge" progress={progress} active={p.stage===4&&buildStep===1&&progress<1}/><group position={[0,2,0]}><BridgeConstructionSite stage={p.stage} built={p.built} step={buildStep} progress={progress} d={d}/></group>
 
  {p.built&&[-1,1].map(side=><group key={side} position={[side*(d.length/2+4.4),bridgeBank,0]}>{[-1,1].map(z=><Block key={z} p={[0,.43,z*(d.width/2+.28)]} s={[.22,.86,.23]} c="#dbb34c"/>)}<group position={[0,1.45,side===1?-2.0:2.0]}><Label text={bridgeUses[d.purpose??'pedestrian'].label.toUpperCase()} size={[3.1,.6]} bg="#684d32"/></group></group>)}
